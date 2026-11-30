@@ -1,8 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CursorPage } from '@cryptoarm/contracts';
-import { InfiniteList } from './InfiniteList';
+import { InfiniteList, SEARCH_DEBOUNCE_MS } from './InfiniteList';
 
 const labels = {
   search: 'Поиск',
@@ -55,6 +55,11 @@ function renderList(
 }
 
 describe('InfiniteList', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
   it('appends the second page and does not render page numbers', async () => {
     vi.stubGlobal('IntersectionObserver', IntersectingObserver);
     const fetchPage = vi.fn(
@@ -77,7 +82,6 @@ describe('InfiniteList', () => {
       screen.queryByRole('button', { name: /next|prev|далее|назад|страница/i }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText(/страница \d|page \d/i)).not.toBeInTheDocument();
-    vi.unstubAllGlobals();
   });
 
   it('resets the cursor when the search string changes', async () => {
@@ -109,7 +113,58 @@ describe('InfiniteList', () => {
     const searchCalls = fetchPage.mock.calls.filter((call) => call[0].q === 'z');
     expect(searchCalls.length).toBeGreaterThan(0);
     expect(searchCalls.every((call) => call[0].cursor === null)).toBe(true);
-    vi.unstubAllGlobals();
+  });
+
+  it('resets the cursor only after the search has been quiet for 300ms', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('IntersectionObserver', IdleObserver);
+    const fetchPage = vi.fn(
+      async ({
+        cursor,
+        q,
+      }: {
+        cursor: string | null;
+        q: string;
+      }): Promise<CursorPage<{ id: string }>> => {
+        if (cursor) {
+          return { items: [{ id: 'stale' }], nextCursor: null };
+        }
+        if (q === 'ab') {
+          return { items: [{ id: 'found' }], nextCursor: null };
+        }
+        if (q === 'a') {
+          return { items: [{ id: 'partial' }], nextCursor: null };
+        }
+        return { items: [{ id: 'first' }], nextCursor: 'cursor-2' };
+      },
+    );
+    renderList(fetchPage);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByText('first')).toBeInTheDocument();
+    const baseline = fetchPage.mock.calls.length;
+
+    const input = screen.getByRole('searchbox', { name: 'Поиск' });
+    fireEvent.change(input, { target: { value: 'a' } });
+    fireEvent.change(input, { target: { value: 'ab' } });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS - 1);
+    });
+    expect(fetchPage.mock.calls.length).toBe(baseline);
+    expect(screen.getByText('first')).toBeInTheDocument();
+    expect(screen.queryByText('partial')).not.toBeInTheDocument();
+    expect(screen.queryByText('found')).not.toBeInTheDocument();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(screen.getByText('found')).toBeInTheDocument();
+    expect(screen.queryByText('first')).not.toBeInTheDocument();
+    const searchCalls = fetchPage.mock.calls.slice(baseline);
+    expect(searchCalls).toHaveLength(1);
+    expect(searchCalls[0]?.[0]).toMatchObject({ cursor: null, q: 'ab' });
   });
 
   it('shows an empty state, a loading skeleton, and an error with retry', async () => {
@@ -139,6 +194,5 @@ describe('InfiniteList', () => {
     expect(screen.queryByText('Пусто')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Повторить' }));
     expect(await screen.findByText('after-retry')).toBeInTheDocument();
-    vi.unstubAllGlobals();
   });
 });

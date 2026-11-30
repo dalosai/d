@@ -1,6 +1,9 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { CursorPage } from '@cryptoarm/contracts';
 import { useInfiniteCursor } from '../hooks/useInfiniteCursor';
+
+/** Quiet period before a new search string resets the cursor and reloads. */
+export const SEARCH_DEBOUNCE_MS = 300;
 
 export interface InfiniteListLabels {
   search: string;
@@ -20,7 +23,8 @@ interface FetchArgs {
 /**
  * Shared cursor list for certificates and the journal.
  * There is no page chrome: the next cursor is requested when the sentinel
- * scrolls into view, and editing the search starts again from the first page.
+ * scrolls into view. The search field updates immediately, and the cursor
+ * resets only after the query has been quiet for {@link SEARCH_DEBOUNCE_MS}.
  */
 export function InfiniteList<T>({
   fetchPage,
@@ -34,12 +38,19 @@ export function InfiniteList<T>({
   labels: InfiniteListLabels;
 }) {
   const [q, setQ] = useState('');
+  const [committedQ, setCommittedQ] = useState('');
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setCommittedQ(q), SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [q]);
+
   const loadPage = useCallback(
     (args: { cursor: string | null; limit: number; signal: AbortSignal }) =>
-      fetchPage({ ...args, q }),
-    [fetchPage, q],
+      fetchPage({ ...args, q: committedQ }),
+    [fetchPage, committedQ],
   );
-  const list = useInfiniteCursor({ queryKey: q, fetchPage: loadPage });
+  const list = useInfiniteCursor({ queryKey: committedQ, fetchPage: loadPage });
 
   return (
     <div className="infinite">
