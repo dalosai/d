@@ -11,62 +11,88 @@ interface Options<T> {
   limit?: number;
 }
 
+/**
+ * Cursor list: the first request sends no cursor, the next request sends
+ * `nextCursor`, and a new `queryKey` drops the previous cursor and items.
+ */
 export function useInfiniteCursor<T>({ queryKey, fetchPage, limit = 50 }: Options<T>) {
   const [items, setItems] = useState<T[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [hasMore, setHasMore] = useState(true);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(true);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
-  const lock = useRef(false);
-  const stateRef = useRef({ nextCursor, hasMore });
-  stateRef.current = { nextCursor, hasMore };
+  const cursorRef = useRef<string | null>(null);
+  const hasMoreRef = useRef(true);
+  const loadingRef = useRef(false);
+  const generationRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
   const fetchRef = useRef(fetchPage);
   fetchRef.current = fetchPage;
 
   const load = useCallback(
     async (reset: boolean) => {
-      if (lock.current) {
+      if (loadingRef.current) {
         return;
       }
-      if (!reset && !stateRef.current.hasMore) {
+      if (!reset && !hasMoreRef.current) {
         return;
       }
-      lock.current = true;
+      const generation = generationRef.current;
+      loadingRef.current = true;
       setLoading(true);
       setError(null);
+      abortRef.current?.abort();
       const controller = new AbortController();
+      abortRef.current = controller;
       try {
         const page = await fetchRef.current({
-          cursor: reset ? null : stateRef.current.nextCursor,
+          cursor: reset ? null : cursorRef.current,
           limit,
           signal: controller.signal,
         });
+        if (generation !== generationRef.current) {
+          return;
+        }
         setItems((prev) => (reset ? page.items : [...prev, ...page.items]));
-        setNextCursor(page.nextCursor);
+        cursorRef.current = page.nextCursor;
+        hasMoreRef.current = page.nextCursor !== null;
         setHasMore(page.nextCursor !== null);
       } catch (caught) {
-        if ((caught as Error).name !== 'AbortError') {
-          setError((caught as Error).message || 'error');
+        if (generation !== generationRef.current) {
+          return;
         }
+        if ((caught as Error).name === 'AbortError') {
+          return;
+        }
+        setError((caught as Error).message || 'error');
       } finally {
-        lock.current = false;
-        setLoading(false);
+        if (generation === generationRef.current) {
+          loadingRef.current = false;
+          setLoading(false);
+        }
       }
     },
     [limit],
   );
 
   useEffect(() => {
+    cursorRef.current = null;
+    hasMoreRef.current = true;
+    loadingRef.current = false;
     setItems([]);
-    setNextCursor(null);
     setHasMore(true);
+    setError(null);
     void load(true);
+    return () => {
+      generationRef.current += 1;
+      loadingRef.current = false;
+      abortRef.current?.abort();
+    };
   }, [queryKey, load]);
 
   useEffect(() => {
     const node = sentinelRef.current;
-    if (!node) {
+    if (!node || !hasMore || error) {
       return;
     }
     const observer = new IntersectionObserver((entries) => {
@@ -76,7 +102,11 @@ export function useInfiniteCursor<T>({ queryKey, fetchPage, limit = 50 }: Option
     });
     observer.observe(node);
     return () => observer.disconnect();
+  }, [load, hasMore, error, items.length]);
+
+  const retry = useCallback(() => {
+    void load(items.length === 0);
   }, [load, items.length]);
 
-  return { items, loading, error, hasMore, sentinelRef };
+  return { items, loading, error, hasMore, sentinelRef, retry };
 }

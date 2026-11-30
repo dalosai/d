@@ -65,5 +65,5 @@ export const authApi = {
   providers: () => apiSend<AuthProviders>('/api/auth/providers'),
   login: (email: string, password: string) =>
     apiSend<LoginResponse>('/api/auth/login', { body: { email, password } }),
-  me: (token: string) => apiSend<AuthUser>('/api/auth/me', { token }),
+  me: (token: string, signal?: AbortSignal) => apiSend<AuthUser>('/api/auth/me', { token, signal }),
 };

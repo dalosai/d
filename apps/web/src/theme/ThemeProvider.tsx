@@ -9,9 +9,29 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
+const THEME_KEY = 'theme';
+
+function readStoredTheme(): ThemeName | null {
+  try {
+    const stored = localStorage.getItem(THEME_KEY);
+    if (stored === 'light' || stored === 'dark') {
+      return stored;
+    }
+  } catch {
+    /* private mode */
+  }
+  const dataset = document.documentElement.dataset.theme;
+  if (dataset === 'light' || dataset === 'dark') {
+    return dataset;
+  }
+  return null;
+}
+
 function initialTheme(): ThemeName {
-  const stored = document.documentElement.dataset.theme;
-  return stored === 'dark' ? 'dark' : 'light';
+  const media = window.matchMedia?.('(prefers-color-scheme: dark)');
+  const theme = readStoredTheme() ?? (media?.matches ? 'dark' : 'light');
+  document.documentElement.dataset.theme = theme;
+  return theme;
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
@@ -24,7 +44,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         setTheme((current) => {
           const next = current === 'dark' ? 'light' : 'dark';
           document.documentElement.dataset.theme = next;
-          localStorage.setItem('theme', next);
+          localStorage.setItem(THEME_KEY, next);
           return next;
         });
       },

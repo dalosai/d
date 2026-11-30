@@ -4,9 +4,11 @@
     "subtitle": "Admin console"
   },
   "nav": {
+    "label": "Sections",
     "certificates": "Certificates",
     "settings": "Settings",
-    "journal": "Journal"
+    "journal": "Journal",
+    "users": "Users"
   },
   "theme": {
     "toDark": "Dark theme",
@@ -55,7 +57,18 @@
   },
   "list": {
     "loading": "Loading…",
-    "error": "Could not load the list"
+    "error": "Could not load the list",
+    "retry": "Try again"
+  },
+  "users": {
+    "title": "Users",
+    "lead": "Console accounts. Role changes and disabling arrive with the users API.",
+    "empty": "The user list is not connected yet",
+    "forbidden": "You do not have permission to view users"
+  },
+  "roles": {
+    "ADMIN": "Administrator",
+    "OPERATOR": "Operator"
   },
   "shell": {
     "logout": "Sign out"

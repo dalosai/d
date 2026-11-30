@@ -2,8 +2,10 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { RequireAuth } from './layout/RequireAuth';
 import { AppShell } from './layout/AppShell';
 import { LoginPage } from './pages/LoginPage';
-import { CursorListPage } from './pages/CursorListPage';
+import { CertificatesPage } from './pages/CertificatesPage';
+import { JournalPage } from './pages/JournalPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { UsersPage } from './pages/UsersPage';
 
 export function App() {
   return (
@@ -17,31 +19,10 @@ export function App() {
         }
       >
         <Route index element={<Navigate to="/certificates" replace />} />
-        <Route
-          path="/certificates"
-          element={
-            <CursorListPage
-              path="/api/certificates"
-              titleKey="certificates.title"
-              leadKey="certificates.lead"
-              emptyKey="certificates.empty"
-              searchKey="certificates.search"
-            />
-          }
-        />
+        <Route path="/certificates" element={<CertificatesPage />} />
         <Route path="/settings" element={<SettingsPage />} />
-        <Route
-          path="/journal"
-          element={
-            <CursorListPage
-              path="/api/audit-events"
-              titleKey="journal.title"
-              leadKey="journal.lead"
-              emptyKey="journal.empty"
-              searchKey="journal.search"
-            />
-          }
-        />
+        <Route path="/journal" element={<JournalPage />} />
+        <Route path="/users" element={<UsersPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/certificates" replace />} />
     </Routes>
