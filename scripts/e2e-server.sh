@@ -13,7 +13,7 @@ pnpm --filter @cryptoarm/api exec prisma generate
 pnpm --filter @cryptoarm/api exec prisma migrate deploy
 pnpm --filter @cryptoarm/api build
 pnpm --filter @cryptoarm/web build
-pnpm --filter @cryptoarm/api start:prod &
+node apps/api/dist/main.js &
 api_pid=$!
 cleanup() { kill "$api_pid" 2>/dev/null || true; }
 trap cleanup EXIT
