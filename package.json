@@ -1,0 +1,35 @@
+{
+  "name": "cryptoarm-admin",
+  "private": true,
+  "packageManager": "pnpm@10.33.4",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "bash scripts/dev.sh",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm --filter @cryptoarm/contracts build && pnpm -r --if-present --filter !@cryptoarm/contracts typecheck",
+    "test": "pnpm --filter @cryptoarm/contracts build && pnpm -r --if-present --filter !@cryptoarm/contracts test",
+    "test:integration": "pnpm --filter @cryptoarm/contracts build && pnpm --filter @cryptoarm/api test:integration",
+    "build": "pnpm -r --if-present build",
+    "e2e": "playwright test",
+    "smoke": "bash scripts/smoke.sh",
+    "db:migrate": "pnpm --filter @cryptoarm/api db:migrate"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.16.0",
+    "@playwright/test": "^1.49.1",
+    "eslint": "^9.16.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.1"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "argon2",
+      "esbuild"
+    ]
+  }
+}

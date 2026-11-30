@@ -1,0 +1,15 @@
+.git
+.github
+.cursor
+**/node_modules
+**/dist
+**/coverage
+**/.env
+playwright-report
+test-results
+blob-report
+e2e/test-results
+**/*.spec.ts
+**/*.test.ts
+**/*.test.tsx
+apps/api/test

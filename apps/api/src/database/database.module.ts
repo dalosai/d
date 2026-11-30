@@ -1,0 +1,25 @@
+import { Module } from '@nestjs/common';
+import { SequelizeModule } from '@nestjs/sequelize';
+import { AppConfigModule } from '../config/app-config.module';
+import { AppConfigService } from '../config/app-config.service';
+import { User } from './models/user.model';
+
+@Module({
+  imports: [
+    SequelizeModule.forRootAsync({
+      imports: [AppConfigModule],
+      inject: [AppConfigService],
+      useFactory: (config: AppConfigService) => ({
+        dialect: 'postgres',
+        uri: config.env.DATABASE_URL,
+        models: [User],
+        autoLoadModels: true,
+        synchronize: false,
+        logging: false,
+      }),
+    }),
+    SequelizeModule.forFeature([User]),
+  ],
+  exports: [SequelizeModule],
+})
+export class DatabaseModule {}
