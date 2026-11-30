@@ -14,18 +14,24 @@ describe('AuthService', () => {
       findUnique: jest.fn(async ({ where }: { where: { email: string } }) => {
         return users.get(where.email) ?? null;
       }),
-      create: jest.fn(async ({ data }: { data: Omit<User, 'id' | 'createdAt' | 'updatedAt'> & { id?: string } }) => {
-        const user: User = {
-          id: 'user-1',
-          email: data.email,
-          passwordHash: data.passwordHash,
-          role: data.role,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        };
-        users.set(user.email, user);
-        return user;
-      }),
+      create: jest.fn(
+        async ({
+          data,
+        }: {
+          data: Omit<User, 'id' | 'createdAt' | 'updatedAt'> & { id?: string };
+        }) => {
+          const user: User = {
+            id: 'user-1',
+            email: data.email,
+            passwordHash: data.passwordHash,
+            role: data.role,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          };
+          users.set(user.email, user);
+          return user;
+        },
+      ),
     },
   } as unknown as PrismaService;
 

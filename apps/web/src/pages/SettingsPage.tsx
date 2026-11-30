@@ -20,7 +20,9 @@ export function SettingsPage() {
                 <div className="badges">
                   <span className="badge">{t(`apply.${item.apply}`)}</span>
                   {item.secret ? <span className="badge">{t('settings.secret')}</span> : null}
-                  {!item.inExample ? <span className="badge">{t('settings.notInExample')}</span> : null}
+                  {!item.inExample ? (
+                    <span className="badge">{t('settings.notInExample')}</span>
+                  ) : null}
                   {item.origin === 'example-only' ? (
                     <span className="badge">{t('settings.exampleOnly')}</span>
                   ) : null}

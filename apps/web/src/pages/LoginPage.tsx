@@ -36,7 +36,9 @@ export function LoginPage() {
       await login(email, password);
       navigate('/certificates');
     } catch (caught) {
-      setError(caught instanceof ApiError && caught.status === 401 ? t('login.invalid') : t('list.error'));
+      setError(
+        caught instanceof ApiError && caught.status === 401 ? t('login.invalid') : t('list.error'),
+      );
     } finally {
       setPending(false);
     }

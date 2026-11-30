@@ -66,7 +66,9 @@ function claimValues(raw: unknown): string[] {
       .filter(Boolean);
   }
   if (Array.isArray(raw)) {
-    return raw.filter((item): item is string => typeof item === 'string').map((item) => item.trim());
+    return raw
+      .filter((item): item is string => typeof item === 'string')
+      .map((item) => item.trim());
   }
   return [];
 }

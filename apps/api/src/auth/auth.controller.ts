@@ -7,7 +7,12 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { loginRequestSchema, type AuthProviders, type AuthUser, type LoginResponse } from '@cryptoarm/contracts';
+import {
+  loginRequestSchema,
+  type AuthProviders,
+  type AuthUser,
+  type LoginResponse,
+} from '@cryptoarm/contracts';
 import type { Request } from 'express';
 import { ZodError } from 'zod';
 import { BadRequestException } from '@nestjs/common';

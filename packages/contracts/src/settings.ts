@@ -61,8 +61,7 @@ export interface SettingDefinition {
 }
 
 export type SettingValidation =
-  | { ok: true }
-  | { ok: false; code: 'format' | 'range' | 'enum' | 'too_long' };
+  { ok: true } | { ok: false; code: 'format' | 'range' | 'enum' | 'too_long' };
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 const MAX_STRING = 8000;

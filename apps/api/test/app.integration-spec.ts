@@ -60,7 +60,10 @@ describe('API against PostgreSQL', () => {
     const auth = { Authorization: `Bearer ${login.body.accessToken}` };
 
     await request(app.getHttpServer()).get('/api/settings/schema').expect(401);
-    const schema = await request(app.getHttpServer()).get('/api/settings/schema').set(auth).expect(200);
+    const schema = await request(app.getHttpServer())
+      .get('/api/settings/schema')
+      .set(auth)
+      .expect(200);
     const keys = schema.body.items.map((item: { key: string }) => item.key);
     expect(keys).toContain('TRUSTED_LICENSE');
     expect(keys).toContain('AUTH_MODE');
@@ -71,7 +74,10 @@ describe('API against PostgreSQL', () => {
       .expect(200);
     expect(certificates.body).toEqual({ items: [], nextCursor: null });
 
-    const journal = await request(app.getHttpServer()).get('/api/audit-events').set(auth).expect(200);
+    const journal = await request(app.getHttpServer())
+      .get('/api/audit-events')
+      .set(auth)
+      .expect(200);
     expect(journal.body).toEqual({ items: [], nextCursor: null });
   });
 

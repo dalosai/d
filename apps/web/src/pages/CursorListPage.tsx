@@ -22,9 +22,8 @@ export function CursorListPage({
   const [q, setQ] = useState('');
   const queryKey = `${path}?q=${q}`;
   const fetchPage = useMemo(
-    () =>
-      (args: { cursor: string | null; limit: number; signal: AbortSignal }) =>
-        fetchCursorPage<never>(path, { ...args, q, token }),
+    () => (args: { cursor: string | null; limit: number; signal: AbortSignal }) =>
+      fetchCursorPage<never>(path, { ...args, q, token }),
     [path, q, token],
   );
   const list = useInfiniteCursor({ queryKey, fetchPage });

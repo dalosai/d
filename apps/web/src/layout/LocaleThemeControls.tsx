@@ -21,7 +21,11 @@ export function LocaleThemeControls() {
       >
         {t('lang.en')}
       </button>
-      <button type="button" onClick={toggle} aria-label={theme === 'dark' ? t('theme.toLight') : t('theme.toDark')}>
+      <button
+        type="button"
+        onClick={toggle}
+        aria-label={theme === 'dark' ? t('theme.toLight') : t('theme.toDark')}
+      >
         {theme === 'dark' ? t('theme.toLight') : t('theme.toDark')}
       </button>
     </div>

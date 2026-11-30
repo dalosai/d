@@ -7,7 +7,10 @@ import { useInfiniteCursor } from './useInfiniteCursor';
 class FakeObserver {
   constructor(private readonly callback: IntersectionObserverCallback) {}
   observe() {
-    this.callback([{ isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+    this.callback(
+      [{ isIntersecting: true } as IntersectionObserverEntry],
+      this as unknown as IntersectionObserver,
+    );
   }
   disconnect() {}
   unobserve() {}

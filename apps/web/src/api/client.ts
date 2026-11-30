@@ -39,7 +39,13 @@ export async function apiSend<T>(
 
 export function fetchCursorPage<T>(
   path: string,
-  args: { cursor: string | null; limit: number; q?: string; token: string | null; signal: AbortSignal },
+  args: {
+    cursor: string | null;
+    limit: number;
+    q?: string;
+    token: string | null;
+    signal: AbortSignal;
+  },
 ): Promise<CursorPage<T>> {
   const url = new URL(path, window.location.origin);
   url.searchParams.set('limit', String(args.limit));
