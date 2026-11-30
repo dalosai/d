@@ -13,8 +13,11 @@ export class User extends Model {
   @Column({ type: DataType.STRING, allowNull: false, unique: true })
   declare email: string;
 
-  @Column({ type: DataType.STRING, allowNull: false })
-  declare passwordHash: string;
+  @Column({ type: DataType.STRING, allowNull: true })
+  declare passwordHash: string | null;
+
+  @Column({ type: DataType.TEXT, allowNull: true, unique: true })
+  declare externalSubject: string | null;
 
   @Column({
     type: DataType.ENUM('ADMIN', 'OPERATOR'),

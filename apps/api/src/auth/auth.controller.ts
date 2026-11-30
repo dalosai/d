@@ -4,8 +4,8 @@ import {
   Controller,
   Get,
   HttpCode,
-  NotImplementedException,
   Post,
+  Query,
   Req,
   Res,
   UseGuards,
@@ -23,6 +23,8 @@ import { AppConfigService } from '../config/app-config.service';
 import { AuthService } from './auth.service';
 import type { AccessTokenPayload } from './auth.types';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { OIDC_TXN_COOKIE, oidcTxnClearOptions, oidcTxnCookieOptions } from './oidc-cookie';
+import { OidcService } from './oidc.service';
 import {
   REFRESH_COOKIE_NAME,
   readCookie,
@@ -31,6 +33,10 @@ import {
 } from './refresh-cookie';
 
 type AuthedRequest = Request & { user: AccessTokenPayload };
+
+function firstQuery(value: string | string[] | undefined): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined;
+}
 
 function parseBody<T>(schema: ZodType<T>, body: unknown): T {
   try {
@@ -47,6 +53,7 @@ function parseBody<T>(schema: ZodType<T>, body: unknown): T {
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
+    private readonly oidc: OidcService,
     private readonly config: AppConfigService,
   ) {}
 
@@ -109,10 +116,31 @@ export class AuthController {
   }
 
   @Get('oidc/start')
-  oidcStart(): never {
-    throw new NotImplementedException(
-      'КриптоАРМ ID sign-in is configured in the environment and implemented by backlog task BE-03',
+  async oidcStart(@Res({ passthrough: true }) response: Response): Promise<void> {
+    const begun = await this.oidc.begin();
+    response.cookie(
+      OIDC_TXN_COOKIE,
+      begun.transactionToken,
+      oidcTxnCookieOptions(this.config.env.NODE_ENV),
     );
+    response.redirect(begun.redirectUrl);
+  }
+
+  @Get('oidc/callback')
+  async oidcCallback(
+    @Query('code') code: string | string[] | undefined,
+    @Query('state') state: string | string[] | undefined,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<LoginResponse> {
+    response.clearCookie(OIDC_TXN_COOKIE, oidcTxnClearOptions(this.config.env.NODE_ENV));
+    const session = await this.oidc.complete(
+      firstQuery(code),
+      firstQuery(state),
+      readCookie(request.headers.cookie, OIDC_TXN_COOKIE),
+    );
+    this.writeRefreshCookie(response, session.refreshToken);
+    return session.body;
   }
 
   @Get('me')

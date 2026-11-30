@@ -11,6 +11,26 @@ const optionalString = z.preprocess(emptyToUndefined, z.string().min(1).optional
 const optionalUrl = z.preprocess(emptyToUndefined, z.string().url().optional());
 const optionalEmail = z.preprocess(emptyToUndefined, z.string().email().optional());
 
+const booleanFromEnv = (defaultValue: boolean) =>
+  z.preprocess((value) => {
+    if (value === undefined || value === null || value === '') {
+      return defaultValue;
+    }
+    if (typeof value === 'boolean') {
+      return value;
+    }
+    if (typeof value === 'string') {
+      const normalized = value.trim().toLowerCase();
+      if (['1', 'true', 'yes', 'on'].includes(normalized)) {
+        return true;
+      }
+      if (['0', 'false', 'no', 'off'].includes(normalized)) {
+        return false;
+      }
+    }
+    return value;
+  }, z.boolean());
+
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -32,6 +52,7 @@ export const envSchema = z
     OIDC_ADMIN_VALUES: z.string().default(''),
     OIDC_OPERATOR_VALUES: z.string().default(''),
     OIDC_DEFAULT_ROLE: z.preprocess(emptyToUndefined, z.enum(['ADMIN', 'OPERATOR']).optional()),
+    OIDC_AUTO_CREATE: booleanFromEnv(true),
     CRYPTOARM_SERVER_URL: optionalUrl,
     MANAGEMENT_TOKEN: z.preprocess(emptyToUndefined, z.string().min(16).optional()),
   })

@@ -176,6 +176,7 @@ docker compose up -d --build
 - `OIDC_ROLE_CLAIM` — claim с именами (по умолчанию `permissions`; строка или массив строк).
 - `OIDC_ADMIN_VALUES`, `OIDC_OPERATOR_VALUES` — списки через запятую, без учёта регистра. Совпадение с admin важнее.
 - `OIDC_DEFAULT_ROLE` — `ADMIN` или `OPERATOR`, если ни одно значение не совпало. Пусто — вход запрещён.
+- `OIDC_AUTO_CREATE` — `true` по умолчанию: первый успешный вход создаёт локального пользователя с `sub` как внешним ключом. `false` пускает только уже существующего пользователя. Без роли сессия не создаётся.
 - Если OIDC-клиент включён, а отображение пустое, процесс консоли не стартует.
 
 Локальный пользователь хранит роль в колонке `users.role`. Первый администратор создаётся из `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
@@ -225,9 +226,7 @@ docker compose up -d --build
 
 Локальный: `POST /api/auth/login` → проверка argon2id → access JWT (`sub`, `email`, `role`) и refresh в httpOnly cookie → `GET /api/auth/me`. `POST /api/auth/refresh` ротирует refresh и отдаёт новый access; повтор старого refresh — 401 и отзыв сменённой цепочки. `POST /api/auth/logout` отзывает refresh. `POST /api/auth/password` проверяет текущий пароль, меняет хеш и отзывает refresh. Событие смены пароля уходит в `AuditRecorder` (запись в журнал подключит BE-13). Пароль в логи не пишется.
 
-OIDC (задача, не скелет): кнопка «Войти через КриптоАРМ ID» → `/authorize` с PKCE S256 → код → `/oidc/token` → проверка `id_token` по JWKS, `iss` сверяется с discovery и с `OIDC_ISSUER`, если он задан → claim из `OIDC_ROLE_CLAIM` → `resolveOidcRole` → локальный пользователь по `sub` (создать или обновить роль) → та же сессия консоли. Выход: локальная сессия и `end_session_endpoint`.
-
-Скелет: `GET /api/auth/providers` говорит, включён ли OIDC; `GET /api/auth/oidc/start` отвечает 501.
+OIDC: `GET /api/auth/oidc/start` читает discovery и редиректит на `authorization_endpoint` с PKCE S256. `GET /api/auth/oidc/callback` меняет code на `token_endpoint` из того же документа, проверяет подпись `id_token` по `jwks_uri` и сверяет `iss` с discovery и с `OIDC_ISSUER`, если он задан. Claim `OIDC_ROLE_CLAIM` разбирает `resolveOidcRole`. Совпавшая роль создаёт или обновляет локального пользователя по `sub` и выдаёт ту же сессию консоли (access JWT и refresh cookie). Чужой `iss`, пустая роль и сбой обмена сессию не создают. Пока OIDC не настроен, `GET /api/auth/oidc/start` отвечает 501. Выход из КриптоАРМ ID (`end_session_endpoint`) подключит фронтенд.
 
 ## API консоли (контур)
 

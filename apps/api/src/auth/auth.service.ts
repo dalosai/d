@@ -59,10 +59,45 @@ export class AuthService implements OnModuleInit {
     const user = await this.users.findOne({ where: { email: email.toLowerCase() } });
     const hash = user?.passwordHash ?? this.dummyHash;
     const matches = await argon2.verify(hash, password);
-    if (!user || !matches) {
+    if (!user || !user.passwordHash || !matches) {
       throw new UnauthorizedException('Invalid credentials');
     }
     return this.issue(user);
+  }
+
+  async loginWithOidcIdentity(input: {
+    subject: string;
+    email: string;
+    role: Role;
+  }): Promise<IssuedSession> {
+    const email = input.email.toLowerCase();
+    const existing = await this.users.findOne({ where: { externalSubject: input.subject } });
+    if (!existing) {
+      if (!this.config.env.OIDC_AUTO_CREATE) {
+        throw new UnauthorizedException();
+      }
+      const emailOwner = await this.users.findOne({ where: { email } });
+      if (emailOwner) {
+        throw new UnauthorizedException();
+      }
+      const created = await this.users.create({
+        email,
+        passwordHash: null,
+        role: input.role,
+        externalSubject: input.subject,
+      });
+      return this.issue(created);
+    }
+    existing.role = input.role;
+    if (existing.email !== email) {
+      const taken = await this.users.findOne({ where: { email } });
+      if (taken && taken.id !== existing.id) {
+        throw new UnauthorizedException();
+      }
+      existing.email = email;
+    }
+    await existing.save();
+    return this.issue(existing);
   }
 
   async refresh(rawToken: string | undefined): Promise<IssuedSession> {
@@ -120,7 +155,9 @@ export class AuthService implements OnModuleInit {
     newPassword: string,
   ): Promise<void> {
     const user = await this.users.findByPk(userId);
-    const matches = user ? await argon2.verify(user.passwordHash, currentPassword) : false;
+    const matches = user?.passwordHash
+      ? await argon2.verify(user.passwordHash, currentPassword)
+      : false;
     if (!user || !matches) {
       throw new UnauthorizedException('Current password is incorrect');
     }

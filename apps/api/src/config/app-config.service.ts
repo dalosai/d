@@ -27,6 +27,7 @@ export class AppConfigService {
       OIDC_ADMIN_VALUES: this.config.get('OIDC_ADMIN_VALUES', { infer: true }),
       OIDC_OPERATOR_VALUES: this.config.get('OIDC_OPERATOR_VALUES', { infer: true }),
       OIDC_DEFAULT_ROLE: this.config.get('OIDC_DEFAULT_ROLE', { infer: true }),
+      OIDC_AUTO_CREATE: this.config.get('OIDC_AUTO_CREATE', { infer: true }),
       CRYPTOARM_SERVER_URL: this.config.get('CRYPTOARM_SERVER_URL', { infer: true }),
       MANAGEMENT_TOKEN: this.config.get('MANAGEMENT_TOKEN', { infer: true }),
     };
