@@ -1,7 +1,4 @@
 FROM node:22-bookworm-slim AS build
-RUN apt-get update \
-  && apt-get install -y --no-install-recommends openssl ca-certificates \
-  && rm -rf /var/lib/apt/lists/*
 RUN corepack enable && corepack prepare pnpm@10.33.4 --activate
 WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -11,13 +8,9 @@ COPY apps/web/package.json apps/web/package.json
 RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm --filter @cryptoarm/contracts build \
-  && pnpm --filter @cryptoarm/api exec prisma generate \
   && pnpm --filter @cryptoarm/api build
 
 FROM node:22-bookworm-slim AS runtime
-RUN apt-get update \
-  && apt-get install -y --no-install-recommends openssl ca-certificates \
-  && rm -rf /var/lib/apt/lists/*
 WORKDIR /repo
 COPY --from=build /repo /repo
 ENV NODE_ENV=production

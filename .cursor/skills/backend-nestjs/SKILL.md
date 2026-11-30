@@ -1,6 +1,6 @@
 ---
 name: backend-nestjs
-description: Implement CryptoARM admin API tasks in apps/api. Use for NestJS modules, Prisma, auth, settings, certificates, and the journal.
+description: Implement CryptoARM admin API tasks in apps/api. Use for NestJS modules, Sequelize, auth, settings, certificates, and the journal.
 ---
 
 # Backend
@@ -13,5 +13,7 @@ Work in `apps/api`. Share request and response types through `@cryptoarm/contrac
 - A certificate import persists a journal row in the same operation. If the journal write fails, the import response is not successful.
 - Cursor lists return `{ items, nextCursor }`. Clamp `limit` with `clampPageLimit`.
 - Secrets are masked. Do not log passwords, API keys, or license values.
-- Integration tests use `DATABASE_URL` and `prisma migrate deploy`. Do not mock the database in those tests.
+- Models are sequelize-typescript classes. Schema changes go through Umzug migrations in `src/database/migrations`, not `synchronize`.
+- `audit_events` is append-only. The trigger is in `20261130120100-audit-events-immutable`; do not add an update path.
+- Integration tests use `DATABASE_URL` and `runMigrations`. Do not mock the database in those tests.
 - Run `pnpm --filter @cryptoarm/api test` and `pnpm --filter @cryptoarm/api test:integration`.

@@ -7,7 +7,7 @@ import { CertificatesModule } from './certificates/certificates.module';
 import { AppConfigModule } from './config/app-config.module';
 import { validateEnv } from './config/env';
 import { HealthModule } from './health/health.module';
-import { PrismaModule } from './prisma/prisma.module';
+import { DatabaseModule } from './database/database.module';
 import { SettingsModule } from './settings/settings.module';
 
 @Module({
@@ -19,7 +19,7 @@ import { SettingsModule } from './settings/settings.module';
       envFilePath: [resolve(__dirname, '../.env'), resolve(__dirname, '../../../.env')],
     }),
     AppConfigModule,
-    PrismaModule,
+    DatabaseModule,
     HealthModule,
     AuthModule,
     SettingsModule,

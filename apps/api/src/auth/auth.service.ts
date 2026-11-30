@@ -1,10 +1,10 @@
 import { Injectable, Logger, OnModuleInit, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { Role, type User } from '@prisma/client';
+import { InjectModel } from '@nestjs/sequelize';
 import * as argon2 from 'argon2';
-import type { AuthUser, LoginResponse } from '@cryptoarm/contracts';
+import type { AuthUser, LoginResponse, Role } from '@cryptoarm/contracts';
 import { AppConfigService } from '../config/app-config.service';
-import { PrismaService } from '../prisma/prisma.service';
+import { User } from '../database/models/user.model';
 import type { AccessTokenPayload } from './auth.types';
 
 @Injectable()
@@ -13,7 +13,7 @@ export class AuthService implements OnModuleInit {
   private dummyHash = '';
 
   constructor(
-    private readonly prisma: PrismaService,
+    @InjectModel(User) private readonly users: typeof User,
     private readonly jwt: JwtService,
     private readonly config: AppConfigService,
   ) {}
@@ -29,22 +29,20 @@ export class AuthService implements OnModuleInit {
     if (!email || !password) {
       return;
     }
-    const existing = await this.prisma.user.findUnique({ where: { email } });
+    const existing = await this.users.findOne({ where: { email } });
     if (existing) {
       return;
     }
-    await this.prisma.user.create({
-      data: {
-        email,
-        passwordHash: await argon2.hash(password, { type: argon2.argon2id }),
-        role: Role.ADMIN,
-      },
+    await this.users.create({
+      email,
+      passwordHash: await argon2.hash(password, { type: argon2.argon2id }),
+      role: 'ADMIN',
     });
     this.logger.log(`Bootstrap admin created for ${email}`);
   }
 
   async login(email: string, password: string): Promise<LoginResponse> {
-    const user = await this.prisma.user.findUnique({ where: { email: email.toLowerCase() } });
+    const user = await this.users.findOne({ where: { email: email.toLowerCase() } });
     const hash = user?.passwordHash ?? this.dummyHash;
     const matches = await argon2.verify(hash, password);
     if (!user || !matches) {
@@ -57,7 +55,7 @@ export class AuthService implements OnModuleInit {
     const payload: AccessTokenPayload = {
       sub: user.id,
       email: user.email,
-      role: user.role,
+      role: user.role as Role,
     };
     const accessToken = await this.jwt.signAsync(payload);
     return {

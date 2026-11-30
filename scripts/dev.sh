@@ -12,6 +12,6 @@ export JWT_SECRET="${JWT_SECRET:-dev-only-jwt-secret-change-me-32b}"
 export ADMIN_EMAIL="${ADMIN_EMAIL:-admin@example.com}"
 export ADMIN_PASSWORD="${ADMIN_PASSWORD:-ChangeMe123!}"
 pnpm --filter @cryptoarm/contracts build
-pnpm --filter @cryptoarm/api exec prisma migrate deploy
+pnpm --filter @cryptoarm/api db:migrate
 pnpm --filter @cryptoarm/api dev &
 pnpm --filter @cryptoarm/web dev

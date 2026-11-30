@@ -5,7 +5,7 @@ description: Add unit, Postgres integration, smoke, and Playwright tests for the
 
 # Testing
 
-- Unit tests do not open a database. Integration tests in `apps/api/test` run `prisma migrate deploy` and use the real Postgres from `DATABASE_URL`.
+- Unit tests do not open a database. Integration tests in `apps/api/test` run Umzug migrations and use the real Postgres from `DATABASE_URL`.
 - Cover both roles when an endpoint checks a permission. Operator import of a certificate must assert a journal row. Operator delete and settings write expect 403.
 - OIDC tests stub discovery and the token endpoint. Do not call `id.cryptoarm.ru`.
 - Certificate tests use a mock of `ServerManagement`, not CryptoPro.

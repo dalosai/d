@@ -1,5 +1,5 @@
 #!/bin/sh
 set -eu
 cd /repo/apps/api
-node ./node_modules/prisma/build/index.js migrate deploy
+node dist/database/migrate.js
 exec node dist/main.js

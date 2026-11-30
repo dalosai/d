@@ -17,7 +17,7 @@ cp .env.example .env
 docker compose up -d postgres
 set -a && source .env && set +a
 pnpm install
-pnpm --filter @cryptoarm/api exec prisma migrate deploy
+pnpm db:migrate
 pnpm dev
 ```
 

@@ -4,7 +4,7 @@ Control plane for one КриптоАРМ Server installation: settings, certific
 
 ## Layout
 
-- `apps/api` — NestJS, Prisma, PostgreSQL
+- `apps/api` — NestJS, Sequelize, PostgreSQL
 - `apps/web` — React, Vite, Russian and English, light and dark theme
 - `packages/contracts` — roles, permissions, settings catalog, management-module types
 - `docker-compose.yml` — admin only (Postgres, API, web)
@@ -15,7 +15,7 @@ Control plane for one КриптоАРМ Server installation: settings, certific
 ```bash
 pnpm install
 docker compose up -d postgres
-pnpm --filter @cryptoarm/api exec prisma migrate deploy
+pnpm db:migrate
 pnpm dev
 pnpm lint && pnpm typecheck && pnpm test && pnpm test:integration
 ```

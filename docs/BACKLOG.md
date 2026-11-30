@@ -195,11 +195,11 @@ Role: backend
 Depends on: BE-02
 
 Description:
-Таблица только на вставку, триггер на `UPDATE`/`DELETE`, цепочка хешей. События входа, отказа, выхода и заготовка под импорт сертификата (`certificate.import`, `certificate.import.failed`).
+Таблица `audit_events` и триггер запрета `UPDATE`/`DELETE` уже создаются миграцией `20261130120100-audit-events-immutable`. Нужно писать события входа, отказа, выхода и заготовку под импорт сертификата (`certificate.import`, `certificate.import.failed`), а также заполнять цепочку хешей в `prev_hash` и `hash`.
 
 Acceptance criteria:
 
-- Прямой `UPDATE` из SQL падает.
+- Прямой `UPDATE` из SQL по-прежнему падает. Интеграционный тест скелета это уже проверяет, не ломать его.
 - Вход и неверный пароль пишут разные действия без пароля в метаданных.
 - Список по курсору требует `journal.read`.
 

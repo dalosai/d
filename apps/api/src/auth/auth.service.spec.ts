@@ -1,39 +1,25 @@
 import { UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { Role, type User } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { AppConfigService } from '../config/app-config.service';
-import type { PrismaService } from '../prisma/prisma.service';
+import type { User } from '../database/models/user.model';
 import { AuthService } from './auth.service';
 
 describe('AuthService', () => {
-  const users = new Map<string, User>();
+  const users = new Map<string, Pick<User, 'id' | 'email' | 'passwordHash' | 'role'>>();
 
-  const prisma = {
-    user: {
-      findUnique: jest.fn(async ({ where }: { where: { email: string } }) => {
-        return users.get(where.email) ?? null;
-      }),
-      create: jest.fn(
-        async ({
-          data,
-        }: {
-          data: Omit<User, 'id' | 'createdAt' | 'updatedAt'> & { id?: string };
-        }) => {
-          const user: User = {
-            id: 'user-1',
-            email: data.email,
-            passwordHash: data.passwordHash,
-            role: data.role,
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          };
-          users.set(user.email, user);
-          return user;
-        },
-      ),
-    },
-  } as unknown as PrismaService;
+  const model = {
+    findOne: jest.fn(async ({ where }: { where: { email: string } }) => {
+      return users.get(where.email) ?? null;
+    }),
+    create: jest.fn(
+      async (data: { email: string; passwordHash: string; role: 'ADMIN' | 'OPERATOR' }) => {
+        const user = { id: 'user-1', ...data };
+        users.set(user.email, user);
+        return user;
+      },
+    ),
+  };
 
   const jwt = {
     signAsync: jest.fn(async () => 'signed-token'),
@@ -47,7 +33,7 @@ describe('AuthService', () => {
     },
   } as AppConfigService;
 
-  const service = new AuthService(prisma, jwt, config);
+  const service = new AuthService(model as unknown as typeof User, jwt, config);
 
   beforeEach(() => {
     users.clear();
@@ -60,7 +46,7 @@ describe('AuthService', () => {
     const result = await service.login('Admin@Example.com', 'ChangeMe123!');
     expect(result).toEqual({ accessToken: 'signed-token', tokenType: 'Bearer', expiresIn: 900 });
     const stored = users.get('admin@example.com');
-    expect(stored?.role).toBe(Role.ADMIN);
+    expect(stored?.role).toBe('ADMIN');
     expect(stored?.passwordHash).not.toContain('ChangeMe123!');
     await expect(argon2.verify(stored!.passwordHash, 'ChangeMe123!')).resolves.toBe(true);
   });

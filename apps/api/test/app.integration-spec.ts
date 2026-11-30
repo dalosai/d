@@ -1,21 +1,25 @@
-import { execFileSync } from 'node:child_process';
-import { resolve } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
+import { getConnectionToken } from '@nestjs/sequelize';
 import { Test } from '@nestjs/testing';
+import { Sequelize } from 'sequelize-typescript';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { AppConfigService } from '../src/config/app-config.service';
 import { configureApp } from '../src/configure-app';
+import { createSequelize, runMigrations } from '../src/database/migrator';
 
 describe('API against PostgreSQL', () => {
   let app: INestApplication;
 
   beforeAll(async () => {
-    execFileSync('pnpm', ['exec', 'prisma', 'migrate', 'deploy'], {
-      cwd: resolve(__dirname, '..'),
-      env: process.env,
-      stdio: 'inherit',
-    });
+    const databaseUrl = process.env.DATABASE_URL;
+    if (!databaseUrl) {
+      throw new Error('DATABASE_URL is required');
+    }
+    const setup = createSequelize(databaseUrl);
+    await setup.query('DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;');
+    await setup.close();
+    await runMigrations(databaseUrl);
 
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
@@ -79,6 +83,14 @@ describe('API against PostgreSQL', () => {
       .set(auth)
       .expect(200);
     expect(journal.body).toEqual({ items: [], nextCursor: null });
+  });
+
+  it('rejects changes to the append-only journal', async () => {
+    const sequelize = app.get<Sequelize>(getConnectionToken());
+    await sequelize.query(`INSERT INTO audit_events (action) VALUES ('test.ping')`);
+    await expect(sequelize.query(`UPDATE audit_events SET action = 'changed'`)).rejects.toThrow(
+      /append-only/,
+    );
   });
 
   it('reports OIDC as not configured unless the client env is complete', async () => {

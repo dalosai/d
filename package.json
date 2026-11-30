@@ -10,13 +10,13 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "pnpm --filter @cryptoarm/api exec prisma generate && pnpm --filter @cryptoarm/contracts build && pnpm -r --if-present --filter !@cryptoarm/contracts typecheck",
-    "test": "pnpm --filter @cryptoarm/api exec prisma generate && pnpm --filter @cryptoarm/contracts build && pnpm -r --if-present --filter !@cryptoarm/contracts test",
-    "test:integration": "pnpm --filter @cryptoarm/api exec prisma generate && pnpm --filter @cryptoarm/contracts build && pnpm --filter @cryptoarm/api test:integration",
+    "typecheck": "pnpm --filter @cryptoarm/contracts build && pnpm -r --if-present --filter !@cryptoarm/contracts typecheck",
+    "test": "pnpm --filter @cryptoarm/contracts build && pnpm -r --if-present --filter !@cryptoarm/contracts test",
+    "test:integration": "pnpm --filter @cryptoarm/contracts build && pnpm --filter @cryptoarm/api test:integration",
     "build": "pnpm -r --if-present build",
     "e2e": "playwright test",
     "smoke": "bash scripts/smoke.sh",
-    "db:migrate": "pnpm --filter @cryptoarm/api exec prisma migrate deploy"
+    "db:migrate": "pnpm --filter @cryptoarm/api db:migrate"
   },
   "devDependencies": {
     "@eslint/js": "^9.16.0",
@@ -28,11 +28,8 @@
   },
   "pnpm": {
     "onlyBuiltDependencies": [
-      "@prisma/client",
-      "@prisma/engines",
       "argon2",
-      "esbuild",
-      "prisma"
+      "esbuild"
     ]
   }
 }
