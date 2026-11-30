@@ -14,9 +14,16 @@ void i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false },
 });
 
+function applyLanguage(language: string) {
+  const short = language.startsWith('en') ? 'en' : 'ru';
+  localStorage.setItem('lang', short);
+  document.documentElement.lang = short;
+}
+
+applyLanguage(lng);
+
 i18n.on('languageChanged', (language) => {
-  localStorage.setItem('lang', language);
-  document.documentElement.lang = language;
+  applyLanguage(language);
 });
 
 export { i18n };
