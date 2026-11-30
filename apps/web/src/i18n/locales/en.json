@@ -1,0 +1,80 @@
+{
+  "app": {
+    "title": "CryptoARM Server",
+    "subtitle": "Admin console"
+  },
+  "nav": {
+    "certificates": "Certificates",
+    "settings": "Settings",
+    "journal": "Journal"
+  },
+  "theme": {
+    "toDark": "Dark theme",
+    "toLight": "Light theme"
+  },
+  "lang": {
+    "ru": "Русский",
+    "en": "English"
+  },
+  "login": {
+    "title": "Sign in",
+    "lead": "Local account or CryptoARM ID.",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "invalid": "Unknown email or password",
+    "oidc": "Sign in with CryptoARM ID",
+    "oidcOff": "Provider is not configured",
+    "oidcSoon": "CryptoARM ID sign-in lands in a later task"
+  },
+  "certificates": {
+    "title": "Certificates",
+    "lead": "Root and personal certificates live in the server's CryptoPro store. This list is a placeholder until the management module exists.",
+    "empty": "No certificates yet",
+    "search": "Search"
+  },
+  "settings": {
+    "title": "Settings",
+    "lead": "CryptoARM Server 1.5.1 variable catalog. Editing and delivery to the server come next. Secrets are not shown.",
+    "secret": "secret",
+    "default": "Default",
+    "unset": "unset",
+    "notInExample": "not in .env.example",
+    "exampleOnly": "server v1.5.1 does not read this"
+  },
+  "apply": {
+    "hot": "no restart",
+    "restart": "restart required",
+    "entrypoint": "container entrypoint"
+  },
+  "journal": {
+    "title": "Journal",
+    "lead": "Admin actions and server events. Rows appear once journal ingest is implemented.",
+    "empty": "No events yet",
+    "search": "Filter"
+  },
+  "list": {
+    "loading": "Loading…",
+    "error": "Could not load the list"
+  },
+  "shell": {
+    "logout": "Sign out"
+  },
+  "groups": {
+    "licenses": "Licenses",
+    "server": "Process",
+    "apiAuth": "API authentication",
+    "logging": "Logging",
+    "tsp": "Time stamps",
+    "pfx": "PFX and certmgr",
+    "pdfReport": "PDF report",
+    "reportSign": "Report signature",
+    "stamp": "Visual stamp",
+    "reportStamp": "Report stamp",
+    "docsConvert": "Document conversion",
+    "organization": "Organization",
+    "qualified": "Qualified certificates",
+    "tsl": "TSL",
+    "resources": "Report resources"
+  }
+}

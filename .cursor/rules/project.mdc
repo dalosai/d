@@ -1,0 +1,6 @@
+---
+description: CryptoARM admin conventions
+alwaysApply: true
+---
+
+Read `docs/PLAN.md` for domain rules. Authorize with permissions from `@cryptoarm/contracts`, not role name checks. Cursor lists only. Do not build the КриптоАРМ Server image in this repo. Operator certificate import must be journaled; delete, revoke, settings edits, and secret reveal stay admin-only.

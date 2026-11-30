@@ -1,0 +1,46 @@
+# Adds КриптоАРМ Server to the admin stack on the shared `internal` network.
+# Merge with the base file; do not start this file alone.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.server.yml up -d --build
+#
+# The server image is built in the КриптоАРМ Server repo (v1.5.1), not here:
+#
+#   cd /path/to/cryptoarm/server
+#   docker compose build cryptoarm.server
+#
+# This override does not build that image. It expects a local tag
+# (CRYPTOARM_SERVER_IMAGE, default `cryptoarm.server`). The process today
+# ignores MANAGEMENT_URL and MANAGEMENT_TOKEN; they are the contract for the
+# future management module. Licenses still come from the server env file,
+# because the container CMD applies them before Node starts.
+
+networks:
+  internal:
+
+services:
+  api:
+    environment:
+      CRYPTOARM_SERVER_URL: http://cryptoarm.server:3037
+      MANAGEMENT_TOKEN: ${MANAGEMENT_TOKEN:-dev-management-token}
+
+  cryptoarm.server:
+    image: ${CRYPTOARM_SERVER_IMAGE:-cryptoarm.server}
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: 2g
+    ports:
+      - '3037:3037'
+    env_file:
+      - path: ${CRYPTOARM_SERVER_ENV_FILE:-./cryptoarm-server.env}
+        required: false
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: --max-old-space-size=1024
+      MALLOC_ARENA_MAX: '2'
+      MANAGEMENT_URL: http://api:3000
+      MANAGEMENT_TOKEN: ${MANAGEMENT_TOKEN:-dev-management-token}
+    volumes:
+      - ${CRYPTOARM_CERT_STORAGE:-./cert_storage}:/var/opt/cprocsp
+      - ${CRYPTOARM_CERTS_DIR:-./certs}:/certs
+    networks:
+      - internal
