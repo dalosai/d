@@ -13,6 +13,7 @@ export class AppConfigService {
       DATABASE_URL: this.config.get('DATABASE_URL', { infer: true }),
       JWT_SECRET: this.config.get('JWT_SECRET', { infer: true }),
       JWT_ACCESS_TTL_SECONDS: this.config.get('JWT_ACCESS_TTL_SECONDS', { infer: true }),
+      JWT_REFRESH_TTL_SECONDS: this.config.get('JWT_REFRESH_TTL_SECONDS', { infer: true }),
       ADMIN_EMAIL: this.config.get('ADMIN_EMAIL', { infer: true }),
       ADMIN_PASSWORD: this.config.get('ADMIN_PASSWORD', { infer: true }),
       CORS_ORIGIN: this.config.get('CORS_ORIGIN', { infer: true }),

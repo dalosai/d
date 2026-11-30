@@ -2,6 +2,7 @@ import { Sequelize, type Sequelize as SequelizeType } from 'sequelize';
 import { SequelizeStorage, Umzug } from 'umzug';
 import * as auditEvents from './migrations/20261130120100-audit-events-immutable';
 import * as initUsers from './migrations/20261130120000-init-users';
+import * as refreshTokens from './migrations/20261130130000-refresh-tokens';
 
 export function createSequelize(databaseUrl: string): SequelizeType {
   return new Sequelize(databaseUrl, {
@@ -22,6 +23,11 @@ export function createMigrator(sequelize: SequelizeType) {
         name: '20261130120100-audit-events-immutable',
         up: auditEvents.up,
         down: auditEvents.down,
+      },
+      {
+        name: '20261130130000-refresh-tokens',
+        up: refreshTokens.up,
+        down: refreshTokens.down,
       },
     ],
     context: sequelize.getQueryInterface(),

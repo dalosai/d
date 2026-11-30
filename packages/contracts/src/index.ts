@@ -4,6 +4,7 @@ export {
   ROLES,
   authProvidersSchema,
   authUserSchema,
+  changePasswordRequestSchema,
   hasPermission,
   healthResponseSchema,
   loginRequestSchema,
@@ -14,6 +15,7 @@ export {
 export type {
   AuthProviders,
   AuthUser,
+  ChangePasswordRequest,
   HealthResponse,
   LoginRequest,
   LoginResponse,

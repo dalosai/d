@@ -18,6 +18,7 @@ export const envSchema = z
     DATABASE_URL: z.string().min(1),
     JWT_SECRET: z.string().min(32),
     JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().default(900),
+    JWT_REFRESH_TTL_SECONDS: z.coerce.number().int().positive().default(1_209_600),
     ADMIN_EMAIL: optionalEmail,
     ADMIN_PASSWORD: z.preprocess(emptyToUndefined, z.string().min(8).optional()),
     CORS_ORIGIN: z.string().default('http://localhost:5173'),

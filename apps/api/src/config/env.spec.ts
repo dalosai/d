@@ -10,6 +10,7 @@ describe('validateEnv', () => {
     const env = validateEnv(base);
     expect(env.PORT).toBe(3000);
     expect(env.JWT_ACCESS_TTL_SECONDS).toBe(900);
+    expect(env.JWT_REFRESH_TTL_SECONDS).toBe(1_209_600);
     expect(env.OIDC_SCOPES).toBe('openid profile email');
     expect(oidcEnabled(env)).toBe(false);
   });
