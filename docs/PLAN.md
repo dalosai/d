@@ -255,7 +255,7 @@ OIDC (задача, не скелет): кнопка «Войти через К�
 - Smoke: контейнер API поднимается, `/health`, логин.
 - Playwright: вход, язык, тема, три раздела, узкая вёрстка.
 
-CI (`.github/workflows/ci.yml`): на PR и push в `main` — install, lint, format, typecheck, юнит, интеграция (сервис Postgres), build; отдельно docker smoke; отдельно Playwright; на `main` образ `ghcr.io/<repo>/cryptoarm-admin-api`.
+CI (`.github/workflows/ci.yml`): на PR и push в `main` — install, lint, format, typecheck, юнит, интеграция (сервис Postgres), build; отдельно docker smoke только по `docker-compose.yml` (образ API, без `docker-compose.server.yml`); отдельно `bash scripts/compose-server-check.sh` — `docker compose config` двух файлов и старт заглушки `scripts/cryptoarm-server-stub.Dockerfile` вместо сборки `cryptoarm.server` (в логе есть `http://cryptoarm.server:3037` и `http://api:3000`); отдельно Playwright. На `main` публикуется образ `ghcr.io/<repo>/cryptoarm-admin-api`. Повторный push в PR отменяет предыдущий прогон. Слои образа API и браузер Playwright кэшируются между прогонами, проверки те же.
 
 ## Вехи
 
