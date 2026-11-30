@@ -43,6 +43,7 @@ services:
       DATABASE_URL: postgresql://cryptoarm:cryptoarm@postgres:5432/cryptoarm
       JWT_SECRET: ${JWT_SECRET:-dev-only-jwt-secret-change-me-32b}
       JWT_ACCESS_TTL_SECONDS: '900'
+      JWT_REFRESH_TTL_SECONDS: '1209600'
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-ChangeMe123!}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080,http://localhost:5173}

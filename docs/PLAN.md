@@ -132,21 +132,21 @@ docker compose up -d --build
 
 ## Технологии
 
-| Выбор                                   | Зачем                                                                                                                                                              |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| pnpm workspaces                         | один lockfile, пакет контрактов виден и API, и UI                                                                                                                  |
-| NestJS 11 + TypeScript                  | тот же стиль, что у сервера (там Nest 10), привычный DI                                                                                                            |
-| Sequelize + sequelize-typescript, Umzug | решение владельца. Модели на декораторах рядом с Nest. Миграции на TypeScript, в образе запускаются скомпилированным JS, без отдельного нативного движка и OpenSSL |
-| PostgreSQL 16                           | единственная БД консоли                                                                                                                                            |
-| Локальный пароль, argon2id              | хеш, фиктивный хеш при неизвестном пользователе                                                                                                                    |
-| JWT access                              | скелет. Refresh и отзыв — задача BE-01. Токен в `sessionStorage` до появления httpOnly cookie                                                                      |
-| OIDC, authorization code + PKCE         | универсальный клиент по discovery, провайдер — КриптоАРМ ID                                                                                                        |
-| React + Vite                            | требование владельца. Отдельный фреймворк не нужен                                                                                                                 |
-| i18next                                 | ru и en, русский — запасной язык                                                                                                                                   |
-| CSS-переменные                          | светлая и тёмная тема без UI-kit                                                                                                                                   |
-| Курсор в API, бесконечный скролл в UI   | `limit` + `cursor`, номеров страниц нет                                                                                                                            |
-| Jest (API), Vitest (web), Playwright    | юнит, интеграция на Postgres, e2e                                                                                                                                  |
-| GitHub Actions                          | lint, типы, тесты, сборка, docker smoke, e2e, образ API в GHCR на `main`                                                                                           |
+| Выбор                                   | Зачем                                                                                                                                                                                                     |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| pnpm workspaces                         | один lockfile, пакет контрактов виден и API, и UI                                                                                                                                                         |
+| NestJS 11 + TypeScript                  | тот же стиль, что у сервера (там Nest 10), привычный DI                                                                                                                                                   |
+| Sequelize + sequelize-typescript, Umzug | решение владельца. Модели на декораторах рядом с Nest. Миграции на TypeScript, в образе запускаются скомпилированным JS, без отдельного нативного движка и OpenSSL                                        |
+| PostgreSQL 16                           | единственная БД консоли                                                                                                                                                                                   |
+| Локальный пароль, argon2id              | хеш, фиктивный хеш при неизвестном пользователе                                                                                                                                                           |
+| JWT access + refresh                    | Access JWT в теле ответа. Refresh — непрозрачный токен, в Postgres только хеш, cookie `refresh_token` (httpOnly, путь `/api/auth`), ротация и отзыв. Веб-клиент держит access в `sessionStorage` до FE-02 |
+| OIDC, authorization code + PKCE         | универсальный клиент по discovery, провайдер — КриптоАРМ ID                                                                                                                                               |
+| React + Vite                            | требование владельца. Отдельный фреймворк не нужен                                                                                                                                                        |
+| i18next                                 | ru и en, русский — запасной язык                                                                                                                                                                          |
+| CSS-переменные                          | светлая и тёмная тема без UI-kit                                                                                                                                                                          |
+| Курсор в API, бесконечный скролл в UI   | `limit` + `cursor`, номеров страниц нет                                                                                                                                                                   |
+| Jest (API), Vitest (web), Playwright    | юнит, интеграция на Postgres, e2e                                                                                                                                                                         |
+| GitHub Actions                          | lint, типы, тесты, сборка, docker smoke, e2e, образ API в GHCR на `main`                                                                                                                                  |
 
 Интеграционные тесты берут `DATABASE_URL` (сервис Postgres в CI, локальный Postgres или compose). Testcontainers не используем: в Actions уже есть сервис, вложенный Docker не нужен.
 
@@ -223,7 +223,7 @@ docker compose up -d --build
 
 ## Потоки входа
 
-Локальный: `POST /api/auth/login` → проверка argon2id → JWT (`sub`, `email`, `role`) → `GET /api/auth/me`. В скелете refresh нет.
+Локальный: `POST /api/auth/login` → проверка argon2id → access JWT (`sub`, `email`, `role`) и refresh в httpOnly cookie → `GET /api/auth/me`. `POST /api/auth/refresh` ротирует refresh и отдаёт новый access; повтор старого refresh — 401 и отзыв сменённой цепочки. `POST /api/auth/logout` отзывает refresh. `POST /api/auth/password` проверяет текущий пароль, меняет хеш и отзывает refresh. Событие смены пароля уходит в `AuditRecorder` (запись в журнал подключит BE-13). Пароль в логи не пишется.
 
 OIDC (задача, не скелет): кнопка «Войти через КриптоАРМ ID» → `/authorize` с PKCE S256 → код → `/oidc/token` → проверка `id_token` по JWKS, `iss` сверяется с discovery и с `OIDC_ISSUER`, если он задан → claim из `OIDC_ROLE_CLAIM` → `resolveOidcRole` → локальный пользователь по `sub` (создать или обновить роль) → та же сессия консоли. Выход: локальная сессия и `end_session_endpoint`.
 
@@ -233,7 +233,7 @@ OIDC (задача, не скелет): кнопка «Войти через К�
 
 Префикс `/api`. Пробы: `GET /health` без префикса.
 
-Уже есть: `POST /api/auth/login`, `GET /api/auth/me`, `GET /api/auth/providers`, `GET /api/settings/schema`, пустые `GET /api/certificates` и `GET /api/audit-events`. Списки отвечают `{ items, nextCursor }`.
+Уже есть: `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `POST /api/auth/password`, `GET /api/auth/me`, `GET /api/auth/providers`, `GET /api/settings/schema`, пустые `GET /api/certificates` и `GET /api/audit-events`. Списки отвечают `{ items, nextCursor }`. Чтение каталога, сертификатов и журнала требует `settings.read`, `certificates.read` и `journal.read` (`hasPermission`, не имя роли).
 
 Дальше, за правами:
 
