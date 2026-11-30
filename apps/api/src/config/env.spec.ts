@@ -12,6 +12,7 @@ describe('validateEnv', () => {
     expect(env.JWT_ACCESS_TTL_SECONDS).toBe(900);
     expect(env.JWT_REFRESH_TTL_SECONDS).toBe(1_209_600);
     expect(env.OIDC_SCOPES).toBe('openid profile email');
+    expect(env.OIDC_AUTO_CREATE).toBe(true);
     expect(oidcEnabled(env)).toBe(false);
   });
 

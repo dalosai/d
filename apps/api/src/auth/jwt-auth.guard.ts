@@ -14,7 +14,13 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException();
     }
     try {
-      request.user = this.jwt.verify<AccessTokenPayload>(header.slice('Bearer '.length));
+      const payload = this.jwt.verify<AccessTokenPayload & { purpose?: string }>(
+        header.slice('Bearer '.length),
+      );
+      if (payload.purpose === 'oidc' || !payload.sub || !payload.email || !payload.role) {
+        throw new UnauthorizedException();
+      }
+      request.user = payload;
       return true;
     } catch {
       throw new UnauthorizedException();

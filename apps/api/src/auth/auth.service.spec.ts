@@ -11,8 +11,9 @@ import { hashRefreshToken } from './refresh-token';
 interface UserRow {
   id: string;
   email: string;
-  passwordHash: string;
+  passwordHash: string | null;
   role: 'ADMIN' | 'OPERATOR';
+  externalSubject: string | null;
   save: () => Promise<UserRow>;
 }
 
@@ -29,25 +30,40 @@ interface RefreshRow {
 describe('AuthService', () => {
   const usersByEmail = new Map<string, UserRow>();
   const usersById = new Map<string, UserRow>();
+  const usersBySubject = new Map<string, UserRow>();
   const tokens = new Map<string, RefreshRow>();
   const events: AuditEventInput[] = [];
   let userSeq = 0;
   let tokenSeq = 0;
 
   const users = {
-    findOne: jest.fn(async ({ where }: { where: { email?: string } }) => {
+    findOne: jest.fn(async ({ where }: { where: { email?: string; externalSubject?: string } }) => {
+      if (where.externalSubject) {
+        return usersBySubject.get(where.externalSubject) ?? null;
+      }
       return where.email ? (usersByEmail.get(where.email) ?? null) : null;
     }),
     findByPk: jest.fn(async (id: string) => usersById.get(id) ?? null),
     create: jest.fn(
-      async (data: { email: string; passwordHash: string; role: UserRow['role'] }) => {
+      async (data: {
+        email: string;
+        passwordHash: string | null;
+        role: UserRow['role'];
+        externalSubject?: string | null;
+      }) => {
         const user: UserRow = {
           id: `user-${++userSeq}`,
-          ...data,
+          email: data.email,
+          passwordHash: data.passwordHash,
+          role: data.role,
+          externalSubject: data.externalSubject ?? null,
           save: async () => user,
         };
         usersByEmail.set(user.email, user);
         usersById.set(user.id, user);
+        if (user.externalSubject) {
+          usersBySubject.set(user.externalSubject, user);
+        }
         return user;
       },
     ),
@@ -117,6 +133,7 @@ describe('AuthService', () => {
       ADMIN_PASSWORD: 'ChangeMe123!',
       JWT_ACCESS_TTL_SECONDS: 900,
       JWT_REFRESH_TTL_SECONDS: 120,
+      OIDC_AUTO_CREATE: true,
     },
   } as AppConfigService;
 
@@ -138,9 +155,11 @@ describe('AuthService', () => {
   beforeEach(async () => {
     usersByEmail.clear();
     usersById.clear();
+    usersBySubject.clear();
     tokens.clear();
     events.length = 0;
     config.env.ADMIN_PASSWORD = 'ChangeMe123!';
+    config.env.OIDC_AUTO_CREATE = true;
     await service.onModuleInit();
   });
 
@@ -268,6 +287,7 @@ describe('AuthService', () => {
     try {
       usersByEmail.clear();
       usersById.clear();
+      usersBySubject.clear();
       tokens.clear();
       config.env.ADMIN_PASSWORD = secret;
       await service.onModuleInit();
@@ -288,5 +308,39 @@ describe('AuthService', () => {
       spies.forEach((spy) => spy.mockRestore());
       config.env.ADMIN_PASSWORD = 'ChangeMe123!';
     }
+  });
+
+  it('links an OIDC subject once and skips auto-create when the flag is off', async () => {
+    config.env.OIDC_AUTO_CREATE = false;
+    await expect(
+      service.loginWithOidcIdentity({
+        subject: 'oidc-subject',
+        email: 'person@example.com',
+        role: 'OPERATOR',
+      }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(usersBySubject.size).toBe(0);
+
+    config.env.OIDC_AUTO_CREATE = true;
+    await service.loginWithOidcIdentity({
+      subject: 'oidc-subject',
+      email: 'Person@Example.com',
+      role: 'ADMIN',
+    });
+    expect(usersBySubject.get('oidc-subject')).toMatchObject({
+      email: 'person@example.com',
+      role: 'ADMIN',
+      passwordHash: null,
+    });
+    await service.loginWithOidcIdentity({
+      subject: 'oidc-subject',
+      email: 'person@example.com',
+      role: 'OPERATOR',
+    });
+    expect(usersByEmail.size).toBe(2);
+    expect(usersBySubject.get('oidc-subject')?.role).toBe('OPERATOR');
+    await expect(service.login('person@example.com', 'any-password')).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
   });
 });

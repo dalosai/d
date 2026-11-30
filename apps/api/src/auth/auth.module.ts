@@ -9,6 +9,8 @@ import { User } from '../database/models/user.model';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { OidcClient } from './oidc.client';
+import { OidcService } from './oidc.service';
 import { PermissionsGuard } from './permissions.guard';
 
 @Module({
@@ -25,7 +27,7 @@ import { PermissionsGuard } from './permissions.guard';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtAuthGuard, PermissionsGuard],
+  providers: [AuthService, OidcClient, OidcService, JwtAuthGuard, PermissionsGuard],
   exports: [JwtAuthGuard, PermissionsGuard, JwtModule],
 })
 export class AuthModule {}
