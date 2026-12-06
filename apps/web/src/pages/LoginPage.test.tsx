@@ -84,7 +84,9 @@ describe('LoginPage', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось войти через КриптоАРМ ID');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Не удалось войти через КриптоАРМ ID',
+    );
     vi.unstubAllGlobals();
   });
 });

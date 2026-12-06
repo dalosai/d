@@ -30,20 +30,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setUser(me);
           }
         })
-      : authApi
-          .refresh(controller.signal)
-          .then((session) => {
-            if (controller.signal.aborted) {
-              return;
+      : authApi.refresh(controller.signal).then((session) => {
+          if (controller.signal.aborted) {
+            return;
+          }
+          setAccessToken(session.accessToken);
+          setToken(session.accessToken);
+          return authApi.me(session.accessToken, controller.signal).then((me) => {
+            if (!controller.signal.aborted) {
+              setUser(me);
             }
-            setAccessToken(session.accessToken);
-            setToken(session.accessToken);
-            return authApi.me(session.accessToken, controller.signal).then((me) => {
-              if (!controller.signal.aborted) {
-                setUser(me);
-              }
-            });
           });
+        });
 
     void bootstrap
       .catch((error: unknown) => {

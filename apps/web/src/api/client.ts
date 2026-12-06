@@ -117,8 +117,7 @@ export const authApi = {
       authFlow: true,
     }),
   refresh: (signal?: AbortSignal) => refreshSession(signal),
-  logout: () =>
-    apiSend<void>('/api/auth/logout', { method: 'POST', authFlow: true }),
+  logout: () => apiSend<void>('/api/auth/logout', { method: 'POST', authFlow: true }),
   oidcCallback: (code: string, state: string, signal?: AbortSignal) => {
     const url = new URL('/api/auth/oidc/callback', window.location.origin);
     url.searchParams.set('code', code);
@@ -128,6 +127,5 @@ export const authApi = {
       authFlow: true,
     });
   },
-  me: (token: string, signal?: AbortSignal) =>
-    apiSend<AuthUser>('/api/auth/me', { token, signal }),
+  me: (token: string, signal?: AbortSignal) => apiSend<AuthUser>('/api/auth/me', { token, signal }),
 };
