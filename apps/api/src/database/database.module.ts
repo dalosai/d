@@ -3,6 +3,8 @@ import { SequelizeModule } from '@nestjs/sequelize';
 import { AppConfigModule } from '../config/app-config.module';
 import { AppConfigService } from '../config/app-config.service';
 import { RefreshToken } from './models/refresh-token.model';
+import { SettingValue } from './models/setting-value.model';
+import { SettingsMeta } from './models/settings-meta.model';
 import { User } from './models/user.model';
 
 @Module({
@@ -13,7 +15,7 @@ import { User } from './models/user.model';
       useFactory: (config: AppConfigService) => ({
         dialect: 'postgres',
         uri: config.env.DATABASE_URL,
-        models: [User, RefreshToken],
+        models: [User, RefreshToken, SettingValue, SettingsMeta],
         autoLoadModels: true,
         synchronize: false,
         logging: false,
