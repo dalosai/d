@@ -1,0 +1,46 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { updateConsoleUserSchema, type ConsoleUser, type CursorPage } from '@cryptoarm/contracts';
+import { ZodError } from 'zod';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { PermissionsGuard } from '../auth/permissions.guard';
+import { RequirePermission } from '../auth/require-permission.decorator';
+import { UsersService } from './users.service';
+
+@Controller('users')
+@UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequirePermission('users.manage')
+export class UsersController {
+  constructor(private readonly users: UsersService) {}
+
+  @Get()
+  list(
+    @Query('limit') limit?: string,
+    @Query('cursor') cursor?: string,
+  ): Promise<CursorPage<ConsoleUser>> {
+    return this.users.list(limit, cursor);
+  }
+
+  @Patch(':id')
+  update(@Param('id') id: string, @Body() body: unknown): Promise<ConsoleUser> {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+      throw new BadRequestException('Invalid user id');
+    }
+    try {
+      return this.users.update(id, updateConsoleUserSchema.parse(body));
+    } catch (error) {
+      if (error instanceof ZodError) {
+        throw new BadRequestException(error.flatten());
+      }
+      throw error;
+    }
+  }
+}
