@@ -27,7 +27,8 @@
     "invalid": "Unknown email or password",
     "oidc": "Sign in with CryptoARM ID",
     "oidcOff": "Provider is not configured",
-    "oidcSoon": "CryptoARM ID sign-in lands in a later task"
+    "oidcFailed": "Could not sign in with CryptoARM ID",
+    "oidcCompleting": "Finishing CryptoARM ID sign-in…"
   },
   "certificates": {
     "title": "Certificates",

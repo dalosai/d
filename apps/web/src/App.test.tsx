@@ -16,7 +16,9 @@ vi.mock('./auth/AuthProvider', () => ({
   useAuth: () => ({
     token: 'token',
     user: { id: '1', email: 'admin@example.com', role: auth.role },
+    ready: true,
     login: async () => {},
+    completeOidc: async () => {},
     logout: auth.logout,
   }),
 }));

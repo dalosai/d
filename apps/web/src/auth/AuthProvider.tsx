@@ -1,21 +1,69 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { AuthUser } from '@cryptoarm/contracts';
 import { ApiError, authApi } from '../api/client';
-
-const TOKEN_KEY = 'cryptoarm.accessToken';
+import { getAccessToken, setAccessToken } from './accessToken';
 
 interface AuthContextValue {
   token: string | null;
   user: AuthUser | null;
+  ready: boolean;
   login: (email: string, password: string) => Promise<void>;
-  logout: () => void;
+  completeOidc: (accessToken: string) => Promise<void>;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [token, setToken] = useState<string | null>(() => sessionStorage.getItem(TOKEN_KEY));
+  const navigate = useNavigate();
+  const [token, setToken] = useState<string | null>(() => getAccessToken());
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const existing = getAccessToken();
+    const bootstrap = existing
+      ? authApi.me(existing, controller.signal).then((me) => {
+          if (!controller.signal.aborted) {
+            setUser(me);
+          }
+        })
+      : authApi
+          .refresh(controller.signal)
+          .then((session) => {
+            if (controller.signal.aborted) {
+              return;
+            }
+            setAccessToken(session.accessToken);
+            setToken(session.accessToken);
+            return authApi.me(session.accessToken, controller.signal).then((me) => {
+              if (!controller.signal.aborted) {
+                setUser(me);
+              }
+            });
+          });
+
+    void bootstrap
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) {
+          return;
+        }
+        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+          setAccessToken(null);
+          setToken(null);
+          setUser(null);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setReady(true);
+        }
+      });
+
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     if (!token) {
@@ -34,7 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
         if (error instanceof ApiError && error.status === 401) {
-          sessionStorage.removeItem(TOKEN_KEY);
+          setAccessToken(null);
           setToken(null);
           setUser(null);
         }
@@ -46,26 +94,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       token,
       user,
+      ready,
       login: async (email, password) => {
-        try {
-          const session = await authApi.login(email, password);
-          sessionStorage.setItem(TOKEN_KEY, session.accessToken);
-          setToken(session.accessToken);
-          setUser(await authApi.me(session.accessToken));
-        } catch (error) {
-          if (error instanceof ApiError && error.status === 401) {
-            throw error;
-          }
-          throw error;
-        }
+        const session = await authApi.login(email, password);
+        setAccessToken(session.accessToken);
+        setToken(session.accessToken);
+        setUser(await authApi.me(session.accessToken));
       },
-      logout: () => {
-        sessionStorage.removeItem(TOKEN_KEY);
+      completeOidc: async (accessToken) => {
+        setAccessToken(accessToken);
+        setToken(accessToken);
+        setUser(await authApi.me(accessToken));
+      },
+      logout: async () => {
+        try {
+          await authApi.logout();
+        } catch {
+          /* cookie may already be gone */
+        }
+        setAccessToken(null);
         setToken(null);
         setUser(null);
+        navigate('/login', { replace: true });
       },
     }),
-    [token, user],
+    [token, user, ready, navigate],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
