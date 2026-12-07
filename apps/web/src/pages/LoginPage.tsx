@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError, authApi } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
@@ -8,24 +8,31 @@ import { LocaleThemeControls } from '../layout/LocaleThemeControls';
 export function LoginPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { login, token } = useAuth();
+  const [searchParams] = useSearchParams();
+  const { login, token, ready } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [oidc, setOidc] = useState(false);
+  const [oidcEnabled, setOidcEnabled] = useState(false);
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
-    if (token) {
+    if (ready && token) {
       navigate('/certificates', { replace: true });
     }
-  }, [token, navigate]);
+  }, [ready, token, navigate]);
+
+  useEffect(() => {
+    if (searchParams.get('error') === 'oidc') {
+      setError(t('login.oidcFailed'));
+    }
+  }, [searchParams, t]);
 
   useEffect(() => {
     void authApi
       .providers()
-      .then((providers) => setOidc(providers.oidc))
-      .catch(() => setOidc(false));
+      .then((providers) => setOidcEnabled(providers.oidc))
+      .catch(() => setOidcEnabled(false));
   }, []);
 
   async function onSubmit(event: FormEvent) {
@@ -79,10 +86,18 @@ export function LoginPage() {
           {t('login.submit')}
         </button>
         <p className="hint">
-          <button type="button" disabled>
-            {t('login.oidc')}
-          </button>
-          <span> {oidc ? t('login.oidcSoon') : t('login.oidcOff')}</span>
+          {oidcEnabled ? (
+            <a className="oidc-link" href="/api/auth/oidc/start">
+              {t('login.oidc')}
+            </a>
+          ) : (
+            <>
+              <button type="button" disabled>
+                {t('login.oidc')}
+              </button>
+              <span> {t('login.oidcOff')}</span>
+            </>
+          )}
         </p>
       </form>
     </div>

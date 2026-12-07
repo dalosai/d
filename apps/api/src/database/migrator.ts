@@ -3,6 +3,7 @@ import { SequelizeStorage, Umzug } from 'umzug';
 import * as auditEvents from './migrations/20261130120100-audit-events-immutable';
 import * as initUsers from './migrations/20261130120000-init-users';
 import * as oidcUsers from './migrations/20261130140000-oidc-users';
+import * as userDisabled from './migrations/20261206120000-user-disabled';
 import * as settings from './migrations/20261206130000-settings';
 import * as refreshTokens from './migrations/20261130130000-refresh-tokens';
 
@@ -35,6 +36,11 @@ export function createMigrator(sequelize: SequelizeType) {
         name: '20261130140000-oidc-users',
         up: oidcUsers.up,
         down: oidcUsers.down,
+      },
+      {
+        name: '20261206120000-user-disabled',
+        up: userDisabled.up,
+        down: userDisabled.down,
       },
       {
         name: '20261206130000-settings',

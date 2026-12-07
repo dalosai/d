@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { RequireAuth } from './layout/RequireAuth';
 import { AppShell } from './layout/AppShell';
 import { LoginPage } from './pages/LoginPage';
+import { OidcCallbackPage } from './pages/OidcCallbackPage';
 import { CertificatesPage } from './pages/CertificatesPage';
 import { JournalPage } from './pages/JournalPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -11,6 +12,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/auth/oidc/callback" element={<OidcCallbackPage />} />
       <Route
         element={
           <RequireAuth>

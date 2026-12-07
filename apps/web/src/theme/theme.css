@@ -120,9 +120,21 @@ button.active {
   color: var(--muted);
   font-size: 0.85rem;
 }
-.hint button {
+.hint button,
+.hint .oidc-link {
   width: 100%;
   white-space: normal;
+}
+.hint .oidc-link {
+  display: inline-block;
+  box-sizing: border-box;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--text);
+  text-align: center;
+  text-decoration: none;
 }
 .sr-only {
   position: absolute;
