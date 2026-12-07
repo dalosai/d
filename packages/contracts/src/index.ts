@@ -24,6 +24,9 @@ export type {
   Role,
 } from './auth';
 
+export { consoleUserSchema, updateConsoleUserSchema } from './users';
+export type { ConsoleUser, UpdateConsoleUser } from './users';
+
 export { clampPageLimit, DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from './cursor';
 export type { CursorPage } from './cursor';
 

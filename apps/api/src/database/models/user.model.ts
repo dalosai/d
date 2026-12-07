@@ -26,6 +26,9 @@ export class User extends Model {
   })
   declare role: Role;
 
+  @Column({ type: DataType.DATE, allowNull: true })
+  declare disabledAt: Date | null;
+
   @CreatedAt
   declare createdAt: Date;
 

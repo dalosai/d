@@ -1,0 +1,107 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/sequelize';
+import { Op } from 'sequelize';
+import { Sequelize } from 'sequelize-typescript';
+import {
+  clampPageLimit,
+  type ConsoleUser,
+  type CursorPage,
+  type Role,
+  type UpdateConsoleUser,
+} from '@cryptoarm/contracts';
+import { RefreshToken } from '../database/models/refresh-token.model';
+import { User } from '../database/models/user.model';
+
+@Injectable()
+export class UsersService {
+  constructor(
+    @InjectModel(User) private readonly users: typeof User,
+    @InjectModel(RefreshToken) private readonly refreshTokens: typeof RefreshToken,
+    @InjectConnection() private readonly sequelize: Sequelize,
+  ) {}
+
+  async list(rawLimit: unknown, rawCursor: unknown): Promise<CursorPage<ConsoleUser>> {
+    const limit = clampPageLimit(rawLimit);
+    const cursor = decodeCursor(rawCursor);
+    const rows = await this.users.findAll({
+      where: cursor ? { id: { [Op.gt]: cursor } } : undefined,
+      order: [['id', 'ASC']],
+      limit: limit + 1,
+    });
+    const page = rows.slice(0, limit);
+    const last = page[page.length - 1];
+    return {
+      items: page.map((user) => toConsoleUser(user)),
+      nextCursor: rows.length > limit && last ? encodeCursor(last.id) : null,
+    };
+  }
+
+  async update(id: string, patch: UpdateConsoleUser): Promise<ConsoleUser> {
+    return this.sequelize.transaction(async (transaction) => {
+      const user = await this.users.findByPk(id, {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+      if (!user) {
+        throw new NotFoundException();
+      }
+      const nextRole = patch.role ?? user.role;
+      const nextDisabled = patch.disabled ?? user.disabledAt !== null;
+      if (leavesLastAdmin(user, nextRole, nextDisabled)) {
+        const others = await this.users.count({
+          where: { role: 'ADMIN', disabledAt: null, id: { [Op.ne]: user.id } },
+          transaction,
+        });
+        if (others === 0) {
+          throw new ConflictException('The last active administrator cannot be changed');
+        }
+      }
+      user.role = nextRole;
+      user.disabledAt = nextDisabled ? (user.disabledAt ?? new Date()) : null;
+      await user.save({ transaction });
+      if (nextDisabled) {
+        await this.refreshTokens.update(
+          { revokedAt: new Date() },
+          { where: { userId: user.id, revokedAt: null }, transaction },
+        );
+      }
+      return toConsoleUser(user);
+    });
+  }
+}
+
+function leavesLastAdmin(user: User, nextRole: Role, nextDisabled: boolean): boolean {
+  return user.role === 'ADMIN' && user.disabledAt == null && (nextRole !== 'ADMIN' || nextDisabled);
+}
+
+function toConsoleUser(user: User): ConsoleUser {
+  return {
+    id: user.id,
+    email: user.email,
+    role: user.role,
+    disabled: user.disabledAt !== null,
+  };
+}
+
+function encodeCursor(id: string): string {
+  return Buffer.from(id, 'utf8').toString('base64url');
+}
+
+function decodeCursor(raw: unknown): string | null {
+  if (raw === undefined || raw === null || raw === '') {
+    return null;
+  }
+  if (typeof raw !== 'string') {
+    throw new BadRequestException('Invalid cursor');
+  }
+  const id = Buffer.from(raw, 'base64url').toString('utf8');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    throw new BadRequestException('Invalid cursor');
+  }
+  return id;
+}

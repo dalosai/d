@@ -59,7 +59,7 @@ export class AuthService implements OnModuleInit {
     const user = await this.users.findOne({ where: { email: email.toLowerCase() } });
     const hash = user?.passwordHash ?? this.dummyHash;
     const matches = await argon2.verify(hash, password);
-    if (!user || !user.passwordHash || !matches) {
+    if (!user || !user.passwordHash || !matches || user.disabledAt) {
       throw new UnauthorizedException('Invalid credentials');
     }
     return this.issue(user);
@@ -87,6 +87,9 @@ export class AuthService implements OnModuleInit {
         externalSubject: input.subject,
       });
       return this.issue(created);
+    }
+    if (existing.disabledAt) {
+      throw new UnauthorizedException();
     }
     existing.role = input.role;
     if (existing.email !== email) {
@@ -124,7 +127,7 @@ export class AuthService implements OnModuleInit {
         return null;
       }
       const user = await this.users.findByPk(existing.userId, { transaction });
-      if (!user) {
+      if (!user || user.disabledAt) {
         return null;
       }
       const issued = await this.issue(user, transaction);
