@@ -17,11 +17,24 @@ export class ManagementController {
     if (since === undefined) {
       return this.settings.effectiveConfig();
     }
-    const sinceRevision = Number(since);
-    if (!Number.isInteger(sinceRevision) || sinceRevision < 0) {
+    if (!/^\d+$/.test(since)) {
       throw new BadRequestException();
     }
-    const signal = (request as Request & { signal?: AbortSignal }).signal;
-    return this.settings.waitForConfigChange(sinceRevision, signal);
+    const sinceRevision = Number(since);
+    const response = request.res;
+    if (!response) {
+      return this.settings.waitForConfigChange(sinceRevision);
+    }
+    return this.settings.waitForConfigChange(sinceRevision, {
+      onAbort: (handler) => {
+        const listener = () => handler();
+        request.once('close', listener);
+        response.once('close', listener);
+        return () => {
+          request.removeListener('close', listener);
+          response.removeListener('close', listener);
+        };
+      },
+    });
   }
 }

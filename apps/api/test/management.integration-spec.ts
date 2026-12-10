@@ -53,6 +53,18 @@ describe('management config against PostgreSQL', () => {
 
   it('requires the management token and long-polls after a settings write', async () => {
     await http().get('/api/management/config').expect(401);
+    await http()
+      .get('/api/management/config')
+      .set('Authorization', 'Bearer wrong-management-token')
+      .expect(401);
+    await http()
+      .get('/api/management/config?since=not-a-revision')
+      .set('Authorization', `Bearer ${managementToken}`)
+      .expect(400);
+    await http()
+      .get('/api/management/config?since=-1')
+      .set('Authorization', `Bearer ${managementToken}`)
+      .expect(400);
 
     const initial = await http()
       .get('/api/management/config')

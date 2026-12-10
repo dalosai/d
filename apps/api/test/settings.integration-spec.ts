@@ -1,8 +1,10 @@
 import type { INestApplication } from '@nestjs/common';
-import { getModelToken } from '@nestjs/sequelize';
+import { getConnectionToken, getModelToken } from '@nestjs/sequelize';
 import { Test } from '@nestjs/testing';
 import * as argon2 from 'argon2';
+import { createHash } from 'node:crypto';
 import request from 'supertest';
+import type { Sequelize } from 'sequelize-typescript';
 import { maskSecret } from '@cryptoarm/contracts';
 import { AppModule } from '../src/app.module';
 import { AppConfigService } from '../src/config/app-config.service';
@@ -121,5 +123,55 @@ describe('settings store against PostgreSQL', () => {
       .set('Authorization', `Bearer ${admin}`)
       .expect(200);
     expect(still.body.value).toBe('alpha,beta');
+  });
+
+  it('appends immutable history with actor metadata and hides secret values', async () => {
+    const operator = await token('operator@example.com', 'Operator123!');
+    const admin = await token('admin@example.com', 'ChangeMe123!');
+
+    await http()
+      .patch('/api/settings')
+      .set('Authorization', `Bearer ${admin}`)
+      .send({ key: 'STAMP_COLOR', value: '#112233' })
+      .expect(200);
+    await http()
+      .patch('/api/settings')
+      .set('Authorization', `Bearer ${admin}`)
+      .send({ key: 'API_KEYS', value: 'secret-key' })
+      .expect(200);
+
+    const history = await http()
+      .get('/api/settings/STAMP_COLOR/history')
+      .set('Authorization', `Bearer ${operator}`)
+      .expect(200);
+    expect(history.body.items).toHaveLength(1);
+    expect(history.body.items[0]).toMatchObject({
+      key: 'STAMP_COLOR',
+      secret: false,
+      value: '#112233',
+      valueHash: null,
+      actorEmail: 'admin@example.com',
+    });
+    expect(history.body.items[0].changedAt).toEqual(expect.any(String));
+
+    const secretHistory = await http()
+      .get('/api/settings/API_KEYS/history')
+      .set('Authorization', `Bearer ${operator}`)
+      .expect(200);
+    expect(secretHistory.body.items[0]).toMatchObject({
+      key: 'API_KEYS',
+      secret: true,
+      value: null,
+      valueHash: createHash('sha256').update('secret-key', 'utf8').digest('hex'),
+    });
+    expect(JSON.stringify(secretHistory.body)).not.toContain('secret-key');
+
+    const sequelize = app.get<Sequelize>(getConnectionToken());
+    await sequelize.query(
+      `INSERT INTO setting_changes (setting_key, secret, value) VALUES ('PORT', false, '1')`,
+    );
+    await expect(
+      sequelize.query(`UPDATE setting_changes SET value = '2' WHERE setting_key = 'PORT'`),
+    ).rejects.toThrow(/append-only/);
   });
 });

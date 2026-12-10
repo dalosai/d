@@ -1,5 +1,5 @@
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import type { Request } from 'express';
 import { AppConfigService } from '../config/app-config.service';
 
@@ -10,13 +10,12 @@ function bearerToken(header: string | undefined): string | null {
   return header.slice('Bearer '.length);
 }
 
+function digestToken(value: string): Buffer {
+  return createHash('sha256').update(value, 'utf8').digest();
+}
+
 function tokensMatch(provided: string, expected: string): boolean {
-  const left = Buffer.from(provided);
-  const right = Buffer.from(expected);
-  if (left.length !== right.length) {
-    return false;
-  }
-  return timingSafeEqual(left, right);
+  return timingSafeEqual(digestToken(provided), digestToken(expected));
 }
 
 @Injectable()

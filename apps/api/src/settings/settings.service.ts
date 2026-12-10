@@ -5,18 +5,28 @@ import {
   type OnModuleDestroy,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/sequelize';
+import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
+import { Op } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import {
   SERVER_SETTINGS,
+  clampPageLimit,
   getSetting,
   maskSecret,
   validateSettingValue,
+  type CursorPage,
   type EffectiveConfig,
   type SettingDefinition,
 } from '@cryptoarm/contracts';
+import { SettingChange } from '../database/models/setting-change.model';
 import { SettingValue } from '../database/models/setting-value.model';
 import { SettingsMeta } from '../database/models/settings-meta.model';
+
+export interface SettingActor {
+  actorUserId: string;
+  actorEmail: string;
+}
 
 export interface SettingItem {
   key: string;
@@ -27,6 +37,21 @@ export interface SettingItem {
 export interface SettingsSnapshot {
   revision: number;
   items: SettingItem[];
+}
+
+export interface SettingHistoryItem {
+  id: string;
+  changedAt: string;
+  actorUserId: string | null;
+  actorEmail: string | null;
+  key: string;
+  secret: boolean;
+  value: string | null;
+  valueHash: string | null;
+}
+
+export interface ConfigPollAbort {
+  onAbort: (handler: () => void) => () => void;
 }
 
 const CONFIG_LONG_POLL_MS = 30_000;
@@ -41,14 +66,22 @@ const ENTRYPOINT_REQUIRED_KEYS = SERVER_SETTINGS.filter((item) => item.apply ===
 @Injectable()
 export class SettingsService implements OnModuleDestroy {
   private readonly revisionEvents = new EventEmitter();
+  private readonly pendingPollTimers = new Set<NodeJS.Timeout>();
 
   constructor(
     @InjectModel(SettingValue) private readonly values: typeof SettingValue,
     @InjectModel(SettingsMeta) private readonly meta: typeof SettingsMeta,
+    @InjectModel(SettingChange) private readonly changes: typeof SettingChange,
     @InjectConnection() private readonly sequelize: Sequelize,
-  ) {}
+  ) {
+    this.revisionEvents.setMaxListeners(0);
+  }
 
   onModuleDestroy(): void {
+    for (const timer of this.pendingPollTimers) {
+      clearTimeout(timer);
+    }
+    this.pendingPollTimers.clear();
     this.revisionEvents.removeAllListeners();
   }
 
@@ -72,7 +105,40 @@ export class SettingsService implements OnModuleDestroy {
     return { key, value: row?.value ?? definition.defaultValue ?? '' };
   }
 
-  async write(key: string, value: string): Promise<SettingsSnapshot> {
+  async history(
+    key: string,
+    rawLimit: unknown,
+    rawCursor: unknown,
+  ): Promise<CursorPage<SettingHistoryItem>> {
+    this.known(key);
+    const limit = clampPageLimit(rawLimit);
+    const cursor = decodeHistoryCursor(rawCursor);
+    const where = cursor
+      ? {
+          settingKey: key,
+          [Op.or]: [
+            { changedAt: { [Op.lt]: cursor.changedAt } },
+            { changedAt: cursor.changedAt, id: { [Op.lt]: cursor.id } },
+          ],
+        }
+      : { settingKey: key };
+    const rows = await this.changes.findAll({
+      where,
+      order: [
+        ['changedAt', 'DESC'],
+        ['id', 'DESC'],
+      ],
+      limit: limit + 1,
+    });
+    const page = rows.slice(0, limit);
+    const last = page[page.length - 1];
+    return {
+      items: page.map((row) => toHistoryItem(row)),
+      nextCursor: rows.length > limit && last ? encodeHistoryCursor(last) : null,
+    };
+  }
+
+  async write(key: string, value: string, actor: SettingActor): Promise<SettingsSnapshot> {
     const definition = this.known(key);
     if (definition.secret && value.trim() === '') {
       return this.snapshot();
@@ -93,6 +159,18 @@ export class SettingsService implements OnModuleDestroy {
       await this.values.upsert({ key, value: stored }, { transaction });
       current.revision = String(BigInt(current.revision) + 1n);
       await current.save({ transaction });
+      await this.changes.create(
+        {
+          changedAt: new Date(),
+          actorUserId: actor.actorUserId,
+          actorEmail: actor.actorEmail,
+          settingKey: key,
+          secret: definition.secret,
+          value: definition.secret ? null : stored,
+          valueHash: definition.secret ? hashSettingValue(stored) : null,
+        },
+        { transaction },
+      );
     });
     const next = await this.snapshot();
     this.revisionEvents.emit('change', next.revision);
@@ -113,13 +191,23 @@ export class SettingsService implements OnModuleDestroy {
     };
   }
 
-  async waitForConfigChange(sinceRevision: number, signal?: AbortSignal): Promise<EffectiveConfig> {
-    const current = await this.effectiveConfig();
-    if (current.revision > sinceRevision) {
-      return current;
-    }
+  waitForConfigChange(sinceRevision: number, abort?: ConfigPollAbort): Promise<EffectiveConfig> {
     return new Promise<EffectiveConfig>((resolve, reject) => {
       let settled = false;
+      let timer: NodeJS.Timeout | undefined;
+      let abortCleanup: (() => void) | undefined;
+
+      const cleanup = () => {
+        if (timer !== undefined) {
+          clearTimeout(timer);
+          this.pendingPollTimers.delete(timer);
+          timer = undefined;
+        }
+        this.revisionEvents.off('change', onChange);
+        abortCleanup?.();
+        abortCleanup = undefined;
+      };
+
       const finish = (config: EffectiveConfig) => {
         if (settled) {
           return;
@@ -129,35 +217,44 @@ export class SettingsService implements OnModuleDestroy {
         resolve(config);
       };
 
-      const onChange = async (revision: number) => {
-        if (revision <= sinceRevision) {
-          return;
-        }
-        finish(await this.effectiveConfig());
-      };
-
-      const onTimeout = () => {
-        void this.effectiveConfig().then(finish);
-      };
-
-      const onAbort = () => {
+      const fail = (error: unknown) => {
         if (settled) {
           return;
         }
         settled = true;
         cleanup();
-        reject(signal?.reason ?? new Error('Aborted'));
+        reject(error);
       };
 
-      const cleanup = () => {
-        clearTimeout(timer);
-        this.revisionEvents.off('change', onChange);
-        signal?.removeEventListener('abort', onAbort);
+      const onChange = (revision: number) => {
+        if (revision <= sinceRevision) {
+          return;
+        }
+        void this.effectiveConfig().then(finish).catch(fail);
       };
 
-      const timer = setTimeout(onTimeout, CONFIG_LONG_POLL_MS);
+      const onTimeout = () => {
+        void this.effectiveConfig().then(finish).catch(fail);
+      };
+
       this.revisionEvents.on('change', onChange);
-      signal?.addEventListener('abort', onAbort, { once: true });
+
+      if (abort) {
+        abortCleanup = abort.onAbort(() => {
+          fail(new Error('Aborted'));
+        });
+      }
+
+      void this.effectiveConfig()
+        .then((current) => {
+          if (current.revision > sinceRevision) {
+            finish(current);
+            return;
+          }
+          timer = setTimeout(onTimeout, CONFIG_LONG_POLL_MS);
+          this.pendingPollTimers.add(timer);
+        })
+        .catch(fail);
     });
   }
 
@@ -181,5 +278,52 @@ export class SettingsService implements OnModuleDestroy {
   private async revision(): Promise<number> {
     const row = await this.meta.findByPk(1);
     return Number(row?.revision ?? 0);
+  }
+}
+
+function hashSettingValue(value: string): string {
+  return createHash('sha256').update(value, 'utf8').digest('hex');
+}
+
+function toHistoryItem(row: SettingChange): SettingHistoryItem {
+  return {
+    id: row.id,
+    changedAt: row.changedAt.toISOString(),
+    actorUserId: row.actorUserId,
+    actorEmail: row.actorEmail,
+    key: row.settingKey,
+    secret: row.secret,
+    value: row.secret ? null : row.value,
+    valueHash: row.secret ? row.valueHash : null,
+  };
+}
+
+function encodeHistoryCursor(row: SettingChange): string {
+  const payload = JSON.stringify({ t: row.changedAt.toISOString(), id: row.id });
+  return Buffer.from(payload, 'utf8').toString('base64url');
+}
+
+function decodeHistoryCursor(raw: unknown): { changedAt: Date; id: string } | null {
+  if (raw === undefined || raw === null || raw === '') {
+    return null;
+  }
+  if (typeof raw !== 'string') {
+    throw new BadRequestException('Invalid cursor');
+  }
+  try {
+    const parsed = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as {
+      t?: string;
+      id?: string;
+    };
+    if (
+      typeof parsed.t !== 'string' ||
+      typeof parsed.id !== 'string' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(parsed.id)
+    ) {
+      throw new Error('invalid');
+    }
+    return { changedAt: new Date(parsed.t), id: parsed.id };
+  } catch {
+    throw new BadRequestException('Invalid cursor');
   }
 }
