@@ -83,9 +83,9 @@ describe('API against PostgreSQL', () => {
       .set(auth)
       .expect(200);
     expect(journal.body.items.length).toBeGreaterThan(0);
-    expect(journal.body.items.every((row: { action: string }) => row.action.startsWith('auth.'))).toBe(
-      true,
-    );
+    expect(
+      journal.body.items.every((row: { action: string }) => row.action.startsWith('auth.')),
+    ).toBe(true);
     expect(JSON.stringify(journal.body)).not.toContain('wrong-password');
   });
 
