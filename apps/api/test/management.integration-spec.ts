@@ -1,9 +1,12 @@
+import { getConnectionToken } from '@nestjs/sequelize';
 import type { INestApplication } from '@nestjs/common';
 import { getModelToken } from '@nestjs/sequelize';
 import { Test } from '@nestjs/testing';
 import * as argon2 from 'argon2';
+import type { Sequelize } from 'sequelize-typescript';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { AuditService } from '../src/audit/audit.service';
 import { AppConfigService } from '../src/config/app-config.service';
 import { configureApp } from '../src/configure-app';
 import { createSequelize, runMigrations } from '../src/database/migrator';
@@ -104,5 +107,74 @@ describe('management config against PostgreSQL', () => {
       .expect(200);
     expect(secretPull.body.values.TRUSTED_LICENSE).toBe('server-license');
     expect(JSON.stringify(secretPull.body.items)).toBeUndefined();
+  });
+
+  it('ingests server operational events with management auth, dedup, and immutability', async () => {
+    await http().post('/api/management/events').send({ events: [] }).expect(401);
+    await http()
+      .post('/api/management/events')
+      .set('Authorization', 'Bearer wrong-management-token')
+      .send({ events: [] })
+      .expect(401);
+
+    const payload = {
+      events: [
+        {
+          id: 'server-evt-verify-1',
+          occurredAt: '2026-05-10T14:30:00+03:00',
+          kind: 'verify',
+          message: 'Signature valid',
+        },
+        {
+          id: 'server-evt-config-1',
+          occurredAt: '2026-05-10T14:31:00+03:00',
+          kind: 'config.applied',
+          message: 'Hot reload applied',
+          metadata: { revision: 3 },
+        },
+      ],
+    };
+
+    const first = await http()
+      .post('/api/management/events')
+      .set('Authorization', `Bearer ${managementToken}`)
+      .send(payload)
+      .expect(201);
+    expect(first.body).toEqual({ accepted: 2 });
+
+    const duplicate = await http()
+      .post('/api/management/events')
+      .set('Authorization', `Bearer ${managementToken}`)
+      .send(payload)
+      .expect(201);
+    expect(duplicate.body).toEqual({ accepted: 0 });
+
+    const admin = await adminToken();
+    const journal = await http()
+      .get('/api/audit-events?action=server.verify&limit=20')
+      .set('Authorization', `Bearer ${admin}`)
+      .expect(200);
+    const verifyRow = journal.body.items.find(
+      (row: { objectId: string }) => row.objectId === 'server-evt-verify-1',
+    );
+    expect(verifyRow).toMatchObject({
+      action: 'server.verify',
+      objectType: 'server.event',
+      metadata: {
+        source: 'server',
+        kind: 'verify',
+        message: 'Signature valid',
+        serverOccurredAt: '2026-05-10T14:30:00+03:00',
+      },
+    });
+
+    const sequelize = app.get<Sequelize>(getConnectionToken());
+    await expect(
+      sequelize.query(
+        `UPDATE audit_events SET action = 'tampered' WHERE object_id = 'server-evt-verify-1'`,
+      ),
+    ).rejects.toThrow();
+
+    await expect(app.get(AuditService).verifyHashChain()).resolves.toEqual({ ok: true });
   });
 });

@@ -4,6 +4,8 @@
  * Tests of the admin should fake this contract instead of calling a real CSP.
  */
 
+import { z } from 'zod';
+
 export const CERT_STORES = ['ROOT', 'CA', 'MY'] as const;
 export type CertStore = (typeof CERT_STORES)[number];
 
@@ -45,12 +47,46 @@ export interface CertStorePage {
   nextCursor: string | null;
 }
 
-export interface ServerEvent {
-  occurredAt: string;
-  kind: 'sign' | 'verify' | 'error' | 'config.applied' | 'config.restart-required';
-  message: string;
-  metadata?: Record<string, string | number | boolean | null>;
+export const SERVER_EVENT_KINDS = [
+  'sign',
+  'verify',
+  'error',
+  'config.applied',
+  'config.restart-required',
+] as const;
+export type ServerEventKind = (typeof SERVER_EVENT_KINDS)[number];
+
+const serverEventMetadataSchema = z.record(
+  z.union([z.string(), z.number(), z.boolean(), z.null()]),
+);
+
+export const serverEventSchema = z.object({
+  id: z.string().min(1).max(256),
+  occurredAt: z.string().datetime({ offset: true }),
+  kind: z.enum(SERVER_EVENT_KINDS),
+  message: z.string().min(1).max(8192),
+  metadata: serverEventMetadataSchema.optional(),
+});
+
+export const ingestServerEventsRequestSchema = z.object({
+  events: z.array(serverEventSchema).max(500),
+});
+
+export const ingestServerEventsResponseSchema = z.object({
+  accepted: z.number().int().nonnegative(),
+});
+
+export type ServerEvent = z.infer<typeof serverEventSchema>;
+
+export type IngestServerEventsRequest = z.infer<typeof ingestServerEventsRequestSchema>;
+export type IngestServerEventsResponse = z.infer<typeof ingestServerEventsResponseSchema>;
+
+/** Maps a server event kind to the journal `action` column. */
+export function serverEventAction(kind: ServerEventKind): string {
+  return `server.${kind}`;
 }
+
+export const SERVER_EVENT_OBJECT_TYPE = 'server.event' as const;
 
 /** What the admin calls on the server management module. */
 export interface ServerManagement {

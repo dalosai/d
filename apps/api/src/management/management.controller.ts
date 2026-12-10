@@ -1,13 +1,31 @@
-import { BadRequestException, Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
-import type { EffectiveConfig } from '@cryptoarm/contracts';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ingestServerEventsRequestSchema,
+  type EffectiveConfig,
+  type IngestServerEventsResponse,
+} from '@cryptoarm/contracts';
 import type { Request } from 'express';
+import { ZodError } from 'zod';
 import { SettingsService } from '../settings/settings.service';
 import { ManagementTokenGuard } from './management-token.guard';
+import { ServerEventIngestService } from './server-event-ingest.service';
 
 @Controller('management')
 @UseGuards(ManagementTokenGuard)
 export class ManagementController {
-  constructor(private readonly settings: SettingsService) {}
+  constructor(
+    private readonly settings: SettingsService,
+    private readonly serverEvents: ServerEventIngestService,
+  ) {}
 
   @Get('config')
   config(
@@ -36,5 +54,19 @@ export class ManagementController {
         };
       },
     });
+  }
+
+  @Post('events')
+  ingestEvents(@Body() body: unknown): Promise<IngestServerEventsResponse> {
+    let parsed;
+    try {
+      parsed = ingestServerEventsRequestSchema.parse(body);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        throw new BadRequestException(error.flatten());
+      }
+      throw error;
+    }
+    return this.serverEvents.ingest(parsed.events);
   }
 }
