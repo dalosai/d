@@ -137,7 +137,11 @@ function decodeJournalCursor(raw: unknown): { occurredAt: Date; id: string } | n
     ) {
       throw new Error('invalid');
     }
-    return { occurredAt: new Date(parsed.t), id: parsed.id };
+    const occurredAt = new Date(parsed.t);
+    if (Number.isNaN(occurredAt.getTime())) {
+      throw new Error('invalid');
+    }
+    return { occurredAt, id: parsed.id };
   } catch {
     throw new BadRequestException('Invalid cursor');
   }

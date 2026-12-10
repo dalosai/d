@@ -174,17 +174,20 @@ export class SettingsService implements OnModuleDestroy {
         },
         { transaction },
       );
+      await this.audit.record(
+        {
+          action: 'settings.update',
+          actorUserId: actor.actorUserId,
+          actorEmail: actor.actorEmail,
+          objectType: 'setting',
+          objectId: key,
+          metadata: { secret: definition.secret },
+        },
+        { transaction },
+      );
     });
     const next = await this.snapshot();
     this.revisionEvents.emit('change', next.revision);
-    await this.audit.record({
-      action: 'settings.update',
-      actorUserId: actor.actorUserId,
-      actorEmail: actor.actorEmail,
-      objectType: 'setting',
-      objectId: key,
-      metadata: { secret: definition.secret },
-    });
     return next;
   }
 

@@ -6,6 +6,7 @@ import * as argon2 from 'argon2';
 import type { Sequelize } from 'sequelize-typescript';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { AUDIT_RECORDER } from '../src/audit/audit-recorder';
 import { AuditService } from '../src/audit/audit.service';
 import { AppConfigService } from '../src/config/app-config.service';
 import { configureApp } from '../src/configure-app';
@@ -104,6 +105,33 @@ describe('immutable journal', () => {
       const cur = journal.body.items[i].occurredAt as string;
       expect(prev >= cur).toBe(true);
     }
+  });
+
+  it('verifies the hash chain after jsonb reorders metadata keys', async () => {
+    const recorder = app.get(AUDIT_RECORDER);
+    await recorder.record({
+      action: 'test.metadata_order',
+      actorUserId: null,
+      actorEmail: null,
+      metadata: {
+        zebra: 1,
+        alpha: 2,
+        middle: 3,
+        nested: { z: 1, a: 2, m: 3 },
+      },
+    });
+    await expect(app.get(AuditService).verifyHashChain()).resolves.toEqual({ ok: true });
+  });
+
+  it('rejects an invalid journal cursor timestamp', async () => {
+    const badCursor = Buffer.from(
+      JSON.stringify({ t: 'not-a-date', id: '00000000-0000-4000-8000-000000000001' }),
+      'utf8',
+    ).toString('base64url');
+    await server()
+      .get(`/api/audit-events?cursor=${encodeURIComponent(badCursor)}`)
+      .set('Authorization', `Bearer ${await adminToken()}`)
+      .expect(400);
   });
 
   it('rejects truncate on audit_events and setting_changes', async () => {
