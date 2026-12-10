@@ -1,3 +1,5 @@
+import type { CertificateStatus } from '@cryptoarm/contracts';
+
 /** Default warning window before certificate expiry; will move to settings later. */
 export const CERTIFICATE_EXPIRY_WARNING_DAYS = 30;
 
@@ -17,4 +19,24 @@ export function isCertificateExpiring(
   }
   const windowEnd = now.getTime() + warningDays * MS_PER_DAY;
   return end.getTime() <= windowEnd;
+}
+
+export function resolveCertificateStatus(input: {
+  notAfter: Date;
+  revokedAt: Date | null;
+  now?: Date;
+  warningDays?: number;
+}): CertificateStatus {
+  if (input.revokedAt) {
+    return 'revoked';
+  }
+  const now = input.now ?? new Date();
+  const end = input.notAfter;
+  if (end.getTime() <= now.getTime()) {
+    return 'expired';
+  }
+  if (isCertificateExpiring(end, now, input.warningDays ?? CERTIFICATE_EXPIRY_WARNING_DAYS)) {
+    return 'expiring';
+  }
+  return 'valid';
 }

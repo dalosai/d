@@ -17,6 +17,9 @@ export interface EffectiveConfig {
   entrypointRequired: string[];
 }
 
+export const CERTIFICATE_STATUSES = ['valid', 'expiring', 'expired', 'revoked'] as const;
+export type CertificateStatus = (typeof CERTIFICATE_STATUSES)[number];
+
 export interface ManagedCertificate {
   store: CertStore;
   subject: string;
@@ -29,6 +32,12 @@ export interface ManagedCertificate {
   notAfter: string;
   keyUsage: string[];
   hasPrivateKey: boolean;
+}
+
+/** Certificate metadata stored in the admin DB, including derived status. */
+export interface StoredCertificate extends ManagedCertificate {
+  status: CertificateStatus;
+  revokedAt: string | null;
 }
 
 export interface CertStorePage {

@@ -15,7 +15,9 @@ import {
   type CursorPage,
   type ManagedCertificate,
   type ServerManagement,
+  type StoredCertificate,
 } from '@cryptoarm/contracts';
+import { resolveCertificateStatus } from './certificate-expiry';
 import { AUDIT_RECORDER, type AuditRecorder } from '../audit/audit-recorder';
 import { CertificateMetadata } from '../database/models/certificate-metadata.model';
 import { managedCertificateSchema } from '../server-management/managed-certificate.schema';
@@ -36,7 +38,7 @@ export class CertificatesService {
     @InjectConnection() private readonly sequelize: Sequelize,
   ) {}
 
-  async upsertFromManaged(input: ManagedCertificate): Promise<ManagedCertificate> {
+  async upsertFromManaged(input: ManagedCertificate): Promise<StoredCertificate> {
     const parsed = managedCertificateSchema.safeParse(input);
     if (!parsed.success) {
       throw new BadRequestException('Invalid certificate metadata');
@@ -48,7 +50,7 @@ export class CertificatesService {
     return toManaged(row);
   }
 
-  async get(store: CertStore, thumbprintSha1: string): Promise<ManagedCertificate> {
+  async get(store: CertStore, thumbprintSha1: string): Promise<StoredCertificate> {
     const row = await this.findStored(store, thumbprintSha1);
     if (!row) {
       throw new NotFoundException('Certificate not found');
@@ -61,7 +63,7 @@ export class CertificatesService {
     rawCursor: unknown,
     rawQuery: unknown,
     rawStore: unknown,
-  ): Promise<CursorPage<ManagedCertificate>> {
+  ): Promise<CursorPage<StoredCertificate>> {
     const limit = clampPageLimit(rawLimit);
     const cursor = decodeCursor(rawCursor);
     const q = normalizeSearch(rawQuery);
@@ -89,8 +91,9 @@ export class CertificatesService {
   async importCertificate(
     actor: CertificateActor,
     input: { store: CertStore; derBase64: string; password?: string },
-  ): Promise<ManagedCertificate> {
+  ): Promise<StoredCertificate> {
     let managed: ManagedCertificate | undefined;
+    let stored: CertificateMetadata | undefined;
     let serverError: unknown;
     try {
       managed = await this.server.importCertificate(input);
@@ -101,7 +104,7 @@ export class CertificatesService {
     try {
       await this.sequelize.transaction(async (transaction) => {
         if (managed) {
-          await this.persistManaged(managed, transaction);
+          stored = await this.persistManaged(managed, transaction);
           await this.audit.record(importAuditEvent('certificate.import', actor, managed), {
             transaction,
           });
@@ -125,10 +128,10 @@ export class CertificatesService {
       throw new InternalServerErrorException('Could not record certificate import in the journal');
     }
 
-    if (!managed) {
+    if (!managed || !stored) {
       throw serverError ?? new InternalServerErrorException('Certificate import failed');
     }
-    return managed;
+    return toManaged(stored);
   }
 
   async exportCertificate(
@@ -204,12 +207,16 @@ export class CertificatesService {
   private async persistManaged(
     managed: ManagedCertificate,
     transaction: Transaction,
-  ): Promise<void> {
+  ): Promise<CertificateMetadata> {
     const payload = fromManaged(managed);
-    await this.certificates.upsert(payload, {
-      conflictFields: ['store', 'thumbprint_sha1'],
-      transaction,
-    });
+    const [row] = await this.certificates.upsert(
+      { ...payload, revokedAt: null },
+      {
+        conflictFields: ['store', 'thumbprint_sha1'],
+        transaction,
+      },
+    );
+    return row;
   }
 
   private async findStored(
@@ -300,7 +307,7 @@ function fromManaged(
   };
 }
 
-export function toManaged(row: CertificateMetadata): ManagedCertificate {
+export function toManaged(row: CertificateMetadata): StoredCertificate {
   return {
     store: row.store,
     subject: row.subject,
@@ -313,6 +320,11 @@ export function toManaged(row: CertificateMetadata): ManagedCertificate {
     notAfter: row.notAfter.toISOString(),
     keyUsage: [...row.keyUsage],
     hasPrivateKey: row.hasPrivateKey,
+    revokedAt: row.revokedAt?.toISOString() ?? null,
+    status: resolveCertificateStatus({
+      notAfter: row.notAfter,
+      revokedAt: row.revokedAt,
+    }),
   };
 }
 

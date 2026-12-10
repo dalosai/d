@@ -136,6 +136,119 @@ describe('certificate metadata against PostgreSQL', () => {
     expect(byThumbprint.body.items[0].thumbprintSha1).toBe('abcd1234');
   });
 
+  it('returns derived certificate status and revokedAt in list and details', async () => {
+    const auth = `Bearer ${await token()}`;
+    const now = Date.now();
+    const expiringAt = new Date(now + 10 * 86_400_000).toISOString();
+    const validUntil = new Date(now + 90 * 86_400_000).toISOString();
+    const expiredAt = new Date(now - 2 * 86_400_000).toISOString();
+
+    await certificates.upsertFromManaged({
+      store: 'MY',
+      subject: 'CN=Expiring Soon',
+      issuer: 'CN=Corp CA',
+      serial: 'EXP-1',
+      thumbprintSha1: '1111aaaa',
+      thumbprintSha256: '2222bbbb',
+      signatureAlgorithmOid: '1.2.643.7.1.1.1.1',
+      notBefore: '2025-01-01T00:00:00.000Z',
+      notAfter: expiringAt,
+      keyUsage: ['digitalSignature'],
+      hasPrivateKey: true,
+    });
+
+    await certificates.upsertFromManaged({
+      store: 'MY',
+      subject: 'CN=Still Valid',
+      issuer: 'CN=Corp CA',
+      serial: 'VAL-1',
+      thumbprintSha1: '3333cccc',
+      thumbprintSha256: '4444dddd',
+      signatureAlgorithmOid: '1.2.643.7.1.1.1.1',
+      notBefore: '2025-01-01T00:00:00.000Z',
+      notAfter: validUntil,
+      keyUsage: ['digitalSignature'],
+      hasPrivateKey: true,
+    });
+
+    await certificates.upsertFromManaged({
+      store: 'ROOT',
+      subject: 'CN=Past Due',
+      issuer: 'CN=Past Due',
+      serial: 'OLD-1',
+      thumbprintSha1: '5555eeee',
+      thumbprintSha256: '6666ffff',
+      signatureAlgorithmOid: '1.2.643.7.1.1.1.2',
+      notBefore: '2024-01-01T00:00:00.000Z',
+      notAfter: expiredAt,
+      keyUsage: ['keyCertSign'],
+      hasPrivateKey: false,
+    });
+
+    const list = await request(app.getHttpServer())
+      .get('/api/certificates')
+      .query({ q: 'EXP-1', limit: 10 })
+      .set('Authorization', auth)
+      .expect(200);
+    expect(list.body.items[0]).toMatchObject({ status: 'expiring', revokedAt: null });
+
+    const detail = await request(app.getHttpServer())
+      .get('/api/certificates/MY/3333cccc')
+      .set('Authorization', auth)
+      .expect(200);
+    expect(detail.body).toMatchObject({ status: 'valid', revokedAt: null });
+
+    const expired = await request(app.getHttpServer())
+      .get('/api/certificates/ROOT/5555eeee')
+      .set('Authorization', auth)
+      .expect(200);
+    expect(expired.body).toMatchObject({ status: 'expired', revokedAt: null });
+  });
+
+  it('clears revoked_at when a revoked certificate is imported again', async () => {
+    server.reset();
+    const auth = `Bearer ${await token()}`;
+    const derBase64 = Buffer.from('reimport-after-revoke').toString('base64');
+    const users = app.get<typeof User>(getModelToken(User));
+    const operator = await users.findOne({ where: { email: 'operator@example.com' } });
+    if (!operator) {
+      throw new Error('operator user missing');
+    }
+
+    const imported = await request(app.getHttpServer())
+      .post('/api/certificates/import')
+      .set('Authorization', auth)
+      .send({ store: 'MY', derBase64 })
+      .expect(201);
+    const thumb = imported.body.thumbprintSha1 as string;
+
+    await certificates.revokeCertificate(
+      { actorUserId: operator.id, actorEmail: operator.email },
+      'MY',
+      thumb,
+    );
+
+    const revoked = await request(app.getHttpServer())
+      .get(`/api/certificates/MY/${thumb}`)
+      .set('Authorization', auth)
+      .expect(200);
+    expect(revoked.body).toMatchObject({ status: 'revoked' });
+    expect(revoked.body.revokedAt).toBeTruthy();
+
+    await request(app.getHttpServer())
+      .post('/api/certificates/import')
+      .set('Authorization', auth)
+      .send({ store: 'MY', derBase64 })
+      .expect(201);
+
+    const restored = await request(app.getHttpServer())
+      .get(`/api/certificates/MY/${thumb}`)
+      .set('Authorization', auth)
+      .expect(200);
+    expect(restored.body.revokedAt).toBeNull();
+    expect(restored.body.status).not.toBe('revoked');
+  });
+
   it('lets an operator import into ROOT and MY, export, and read journal entries', async () => {
     server.reset();
     const auth = `Bearer ${await token()}`;

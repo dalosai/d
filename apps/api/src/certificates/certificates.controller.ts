@@ -10,7 +10,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import type { CursorPage, ManagedCertificate } from '@cryptoarm/contracts';
+import type { CursorPage, StoredCertificate } from '@cryptoarm/contracts';
 import { z, ZodError } from 'zod';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/permissions.guard';
@@ -39,13 +39,13 @@ export class CertificatesController {
     @Query('cursor') cursor?: string,
     @Query('q') q?: string,
     @Query('store') store?: string,
-  ): Promise<CursorPage<ManagedCertificate>> {
+  ): Promise<CursorPage<StoredCertificate>> {
     return this.certificates.list(limit, cursor, q, store);
   }
 
   @Post('import')
   @RequirePermission('certificates.import')
-  import(@Body() body: unknown, @Req() request: AuthedRequest): Promise<ManagedCertificate> {
+  import(@Body() body: unknown, @Req() request: AuthedRequest): Promise<StoredCertificate> {
     try {
       const parsed = importBodySchema.parse(body);
       return this.certificates.importCertificate(actorFrom(request), {
@@ -66,7 +66,7 @@ export class CertificatesController {
   get(
     @Param('store') store: string,
     @Param('thumbprint') thumbprint: string,
-  ): Promise<ManagedCertificate> {
+  ): Promise<StoredCertificate> {
     return this.certificates.get(parseStoreParam(store), parseThumbprintParam(thumbprint));
   }
 
