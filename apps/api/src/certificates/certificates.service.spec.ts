@@ -1,8 +1,9 @@
 import { getModelToken } from '@nestjs/sequelize';
+import { Op } from 'sequelize';
 import { Test } from '@nestjs/testing';
 import type { ManagedCertificate } from '@cryptoarm/contracts';
 import { CertificateMetadata } from '../database/models/certificate-metadata.model';
-import { CertificatesService } from './certificates.service';
+import { CertificatesService, escapeLikePattern } from './certificates.service';
 
 const sample: ManagedCertificate = {
   store: 'MY',
@@ -20,13 +21,11 @@ const sample: ManagedCertificate = {
 
 describe('CertificatesService', () => {
   let service: CertificatesService;
-  const create = jest.fn();
-  const findOne = jest.fn();
+  const upsert = jest.fn();
   const findAll = jest.fn();
 
   beforeEach(async () => {
-    create.mockReset();
-    findOne.mockReset();
+    upsert.mockReset();
     findAll.mockReset();
 
     const moduleRef = await Test.createTestingModule({
@@ -34,7 +33,7 @@ describe('CertificatesService', () => {
         CertificatesService,
         {
           provide: getModelToken(CertificateMetadata),
-          useValue: { create, findOne, findAll },
+          useValue: { upsert, findAll },
         },
       ],
     }).compile();
@@ -50,16 +49,27 @@ describe('CertificatesService', () => {
       notBefore: new Date(sample.notBefore),
       notAfter: new Date(sample.notAfter),
     };
-    findOne.mockResolvedValue(null);
-    create.mockResolvedValue(row);
+    upsert.mockResolvedValue([row]);
 
     const result = await service.upsertFromManaged(sample);
 
-    expect(create).toHaveBeenCalledWith(
+    expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({ thumbprintSha1: 'aa11', thumbprintSha256: 'bb22' }),
+      { conflictFields: ['store', 'thumbprint_sha1'] },
     );
     expect(result.subject).toBe('CN=Alice');
     expect(result.thumbprintSha1).toBe('aa11');
+  });
+
+  it('rejects invalid certificate metadata on upsert', async () => {
+    await expect(
+      service.upsertFromManaged({ ...sample, thumbprintSha1: 'not-hex!' }),
+    ).rejects.toThrow('Invalid certificate metadata');
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it('escapes LIKE metacharacters in search', () => {
+    expect(escapeLikePattern('100%_done\\')).toBe('100\\%\\_done\\\\');
   });
 
   it('lists stored certificates with a cursor page', async () => {
@@ -83,5 +93,14 @@ describe('CertificatesService', () => {
         order: [['id', 'ASC']],
       }),
     );
+  });
+
+  it('passes escaped LIKE pattern when searching', async () => {
+    findAll.mockResolvedValue([]);
+    await service.list(10, null, '50%_off', null);
+    const where = findAll.mock.calls[0]?.[0]?.where as {
+      [Op.or]: Array<{ subject: { [Op.iLike]: string } }>;
+    };
+    expect(where[Op.or][0].subject[Op.iLike]).toBe('%50\\%\\_off%');
   });
 });
