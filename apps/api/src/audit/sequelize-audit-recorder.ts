@@ -17,11 +17,37 @@ export class SequelizeAuditRecorder implements AuditRecorder {
   ) {}
 
   async record(event: AuditEventInput, options?: { transaction?: Transaction }): Promise<void> {
+    await this.append(event, options, false);
+  }
+
+  async recordIfAbsent(
+    event: AuditEventInput,
+    options?: { transaction?: Transaction },
+  ): Promise<boolean> {
+    return this.append(event, options, true);
+  }
+
+  private async append(
+    event: AuditEventInput,
+    options: { transaction?: Transaction } | undefined,
+    skipWhenObjectExists: boolean,
+  ): Promise<boolean> {
     const run = async (transaction: Transaction) => {
       await this.sequelize.query('SELECT pg_advisory_xact_lock($1)', {
         bind: [AUDIT_CHAIN_ADVISORY_LOCK_KEY],
         transaction,
       });
+      const objectType = event.objectType ?? null;
+      const objectId = event.objectId ?? null;
+      if (skipWhenObjectExists && objectType && objectId) {
+        const existing = await this.events.findOne({
+          where: { objectType, objectId },
+          transaction,
+        });
+        if (existing) {
+          return false;
+        }
+      }
       const tail = await this.events.findOne({
         order: [
           ['occurredAt', 'DESC'],
@@ -29,7 +55,10 @@ export class SequelizeAuditRecorder implements AuditRecorder {
         ],
         transaction,
       });
-      const occurredAt = new Date();
+      let occurredAt = event.occurredAt ?? new Date();
+      if (tail && tail.occurredAt.getTime() >= occurredAt.getTime()) {
+        occurredAt = new Date(tail.occurredAt.getTime() + 1);
+      }
       const metadata = event.metadata ? { ...event.metadata } : {};
       const occurredAtIso = occurredAt.toISOString();
       const prevHash = tail?.hash ?? null;
@@ -38,8 +67,8 @@ export class SequelizeAuditRecorder implements AuditRecorder {
         actorUserId: event.actorUserId,
         actorEmail: event.actorEmail,
         action: event.action,
-        objectType: event.objectType ?? null,
-        objectId: event.objectId ?? null,
+        objectType,
+        objectId,
         metadata,
       };
       const hash = computeAuditHash(prevHash, hashPayload);
@@ -49,20 +78,20 @@ export class SequelizeAuditRecorder implements AuditRecorder {
           actorUserId: event.actorUserId,
           actorEmail: event.actorEmail,
           action: event.action,
-          objectType: event.objectType ?? null,
-          objectId: event.objectId ?? null,
+          objectType,
+          objectId,
           metadata,
           prevHash,
           hash,
         },
         { transaction },
       );
+      return true;
     };
 
     if (options?.transaction) {
-      await run(options.transaction);
-      return;
+      return run(options.transaction);
     }
-    await this.sequelize.transaction(run);
+    return this.sequelize.transaction(run);
   }
 }

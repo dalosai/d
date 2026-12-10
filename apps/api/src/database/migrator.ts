@@ -9,6 +9,7 @@ import * as settingsHistory from './migrations/20261210120000-settings-history';
 import * as certificateMetadata from './migrations/20261210140000-certificate-metadata';
 import * as certificateRevokedAt from './migrations/20261210160000-certificate-revoked-at';
 import * as auditTruncateGuard from './migrations/20261210180000-audit-truncate-guard';
+import * as serverEventDedup from './migrations/20261210190000-server-event-dedup';
 import * as refreshTokens from './migrations/20261130130000-refresh-tokens';
 
 export function createSequelize(databaseUrl: string): SequelizeType {
@@ -70,6 +71,11 @@ export function createMigrator(sequelize: SequelizeType) {
         name: '20261210180000-audit-truncate-guard',
         up: auditTruncateGuard.up,
         down: auditTruncateGuard.down,
+      },
+      {
+        name: '20261210190000-server-event-dedup',
+        up: serverEventDedup.up,
+        down: serverEventDedup.down,
       },
     ],
     context: sequelize.getQueryInterface(),
