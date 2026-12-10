@@ -1,6 +1,12 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  type OnModuleDestroy,
+} from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/sequelize';
 import { createHash } from 'node:crypto';
+import { EventEmitter } from 'node:events';
 import { Op } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import {
@@ -10,6 +16,7 @@ import {
   maskSecret,
   validateSettingValue,
   type CursorPage,
+  type EffectiveConfig,
   type SettingDefinition,
 } from '@cryptoarm/contracts';
 import { SettingChange } from '../database/models/setting-change.model';
@@ -43,14 +50,40 @@ export interface SettingHistoryItem {
   valueHash: string | null;
 }
 
+export interface ConfigPollAbort {
+  onAbort: (handler: () => void) => () => void;
+}
+
+const CONFIG_LONG_POLL_MS = 30_000;
+
+const RESTART_REQUIRED_KEYS = SERVER_SETTINGS.filter((item) => item.apply === 'restart').map(
+  (item) => item.key,
+);
+const ENTRYPOINT_REQUIRED_KEYS = SERVER_SETTINGS.filter((item) => item.apply === 'entrypoint').map(
+  (item) => item.key,
+);
+
 @Injectable()
-export class SettingsService {
+export class SettingsService implements OnModuleDestroy {
+  private readonly revisionEvents = new EventEmitter();
+  private readonly pendingPollTimers = new Set<NodeJS.Timeout>();
+
   constructor(
     @InjectModel(SettingValue) private readonly values: typeof SettingValue,
     @InjectModel(SettingsMeta) private readonly meta: typeof SettingsMeta,
     @InjectModel(SettingChange) private readonly changes: typeof SettingChange,
     @InjectConnection() private readonly sequelize: Sequelize,
-  ) {}
+  ) {
+    this.revisionEvents.setMaxListeners(0);
+  }
+
+  onModuleDestroy(): void {
+    for (const timer of this.pendingPollTimers) {
+      clearTimeout(timer);
+    }
+    this.pendingPollTimers.clear();
+    this.revisionEvents.removeAllListeners();
+  }
 
   async snapshot(): Promise<SettingsSnapshot> {
     const [stored, revision] = await Promise.all([this.values.findAll(), this.revision()]);
@@ -139,7 +172,90 @@ export class SettingsService {
         { transaction },
       );
     });
-    return this.snapshot();
+    const next = await this.snapshot();
+    this.revisionEvents.emit('change', next.revision);
+    return next;
+  }
+
+  async effectiveConfig(): Promise<EffectiveConfig> {
+    const [stored, revision] = await Promise.all([this.values.findAll(), this.revision()]);
+    const values: Record<string, string> = {};
+    for (const row of stored) {
+      values[row.key] = row.value;
+    }
+    return {
+      revision,
+      values,
+      restartRequired: RESTART_REQUIRED_KEYS,
+      entrypointRequired: ENTRYPOINT_REQUIRED_KEYS,
+    };
+  }
+
+  waitForConfigChange(sinceRevision: number, abort?: ConfigPollAbort): Promise<EffectiveConfig> {
+    return new Promise<EffectiveConfig>((resolve, reject) => {
+      let settled = false;
+      let timer: NodeJS.Timeout | undefined;
+      let abortCleanup: (() => void) | undefined;
+
+      const cleanup = () => {
+        if (timer !== undefined) {
+          clearTimeout(timer);
+          this.pendingPollTimers.delete(timer);
+          timer = undefined;
+        }
+        this.revisionEvents.off('change', onChange);
+        abortCleanup?.();
+        abortCleanup = undefined;
+      };
+
+      const finish = (config: EffectiveConfig) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        cleanup();
+        resolve(config);
+      };
+
+      const fail = (error: unknown) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        cleanup();
+        reject(error);
+      };
+
+      const onChange = (revision: number) => {
+        if (revision <= sinceRevision) {
+          return;
+        }
+        void this.effectiveConfig().then(finish).catch(fail);
+      };
+
+      const onTimeout = () => {
+        void this.effectiveConfig().then(finish).catch(fail);
+      };
+
+      this.revisionEvents.on('change', onChange);
+
+      if (abort) {
+        abortCleanup = abort.onAbort(() => {
+          fail(new Error('Aborted'));
+        });
+      }
+
+      void this.effectiveConfig()
+        .then((current) => {
+          if (current.revision > sinceRevision) {
+            finish(current);
+            return;
+          }
+          timer = setTimeout(onTimeout, CONFIG_LONG_POLL_MS);
+          this.pendingPollTimers.add(timer);
+        })
+        .catch(fail);
+    });
   }
 
   private known(key: string): SettingDefinition {

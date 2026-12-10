@@ -11,5 +11,6 @@ import { SettingsService } from './settings.service';
   imports: [AuthModule, SequelizeModule.forFeature([SettingValue, SettingsMeta, SettingChange])],
   controllers: [SettingsController],
   providers: [SettingsService],
+  exports: [SettingsService],
 })
 export class SettingsModule {}

@@ -6,3 +6,5 @@ process.env.JWT_ACCESS_TTL_SECONDS = process.env.JWT_ACCESS_TTL_SECONDS ?? '900'
 process.env.ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? 'admin@example.com';
 process.env.ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? 'ChangeMe123!';
 process.env.CORS_ORIGIN = process.env.CORS_ORIGIN ?? 'http://localhost:5173';
+process.env.CRYPTOARM_SERVER_URL = process.env.CRYPTOARM_SERVER_URL ?? 'http://127.0.0.1:3037';
+process.env.MANAGEMENT_TOKEN = process.env.MANAGEMENT_TOKEN ?? 'integration-mgmt-token-ok';
