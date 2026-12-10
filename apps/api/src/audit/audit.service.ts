@@ -1,9 +1,16 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
-import { Op } from 'sequelize';
 import { clampPageLimit, type CursorPage } from '@cryptoarm/contracts';
 import { AuditEvent } from '../database/models/audit-event.model';
+import { auditCsvHeader, auditEventToCsvRow } from './audit-csv';
 import { computeAuditHash } from './audit-hash';
+import {
+  journalExportWhere,
+  journalListWhere,
+  parseJournalFilters,
+  type JournalListFilters,
+} from './audit-journal-filters';
+import { AUDIT_RECORDER, type AuditRecorder } from './audit-recorder';
 
 export interface AuditListItem {
   id: string;
@@ -18,30 +25,37 @@ export interface AuditListItem {
 
 export type AuditChainVerification = { ok: true } | { ok: false; reason: string; eventId: string };
 
+export interface JournalExportActor {
+  actorUserId: string;
+  actorEmail: string;
+}
+
+const JOURNAL_EXPORT_BATCH = 500;
+const MAX_JOURNAL_EXPORT_ROWS = 100_000;
+
 @Injectable()
 export class AuditService {
-  constructor(@InjectModel(AuditEvent) private readonly events: typeof AuditEvent) {}
+  constructor(
+    @InjectModel(AuditEvent) private readonly events: typeof AuditEvent,
+    @Inject(AUDIT_RECORDER) private readonly audit: AuditRecorder,
+  ) {}
 
   async list(
     rawLimit: unknown,
     rawCursor: unknown,
-    rawAction?: unknown,
+    rawFilters: {
+      action?: unknown;
+      actor?: unknown;
+      objectType?: unknown;
+      from?: unknown;
+      to?: unknown;
+    },
   ): Promise<CursorPage<AuditListItem>> {
     const limit = clampPageLimit(rawLimit);
     const cursor = decodeJournalCursor(rawCursor);
-    const action = normalizeAction(rawAction);
+    const filters = parseJournalFilters(rawFilters);
 
-    const where = {
-      ...(cursor
-        ? {
-            [Op.or]: [
-              { occurredAt: { [Op.lt]: cursor.occurredAt } },
-              { occurredAt: cursor.occurredAt, id: { [Op.lt]: cursor.id } },
-            ],
-          }
-        : {}),
-      ...(action ? { action } : {}),
-    };
+    const where = journalListWhere(filters, cursor);
 
     const rows = await this.events.findAll({
       where,
@@ -57,6 +71,57 @@ export class AuditService {
       items: page.map(toListItem),
       nextCursor: rows.length > limit && last ? encodeJournalCursor(last) : null,
     };
+  }
+
+  async *streamExportCsv(
+    rawFilters: {
+      action?: unknown;
+      actor?: unknown;
+      objectType?: unknown;
+      from?: unknown;
+      to?: unknown;
+    },
+    actor: JournalExportActor,
+  ): AsyncGenerator<string> {
+    const filters = parseJournalFilters(rawFilters);
+    let exportCursor: { occurredAt: Date; id: string } | null = null;
+    let written = 0;
+
+    yield auditCsvHeader();
+
+    while (written < MAX_JOURNAL_EXPORT_ROWS) {
+      const batchLimit = Math.min(JOURNAL_EXPORT_BATCH, MAX_JOURNAL_EXPORT_ROWS - written);
+      const rows: AuditEvent[] = await this.events.findAll({
+        where: journalExportWhere(filters, exportCursor),
+        order: [
+          ['occurredAt', 'ASC'],
+          ['id', 'ASC'],
+        ],
+        limit: batchLimit,
+      });
+      if (rows.length === 0) {
+        break;
+      }
+      for (const row of rows) {
+        yield `${auditEventToCsvRow(toListItem(row))}\r\n`;
+        written += 1;
+      }
+      const last = rows[rows.length - 1]!;
+      exportCursor = { occurredAt: last.occurredAt, id: last.id };
+      if (rows.length < batchLimit) {
+        break;
+      }
+    }
+
+    await this.audit.record({
+      action: 'journal.export',
+      actorUserId: actor.actorUserId,
+      actorEmail: actor.actorEmail,
+      metadata: {
+        rowCount: written,
+        filters: exportFilterMetadata(filters),
+      },
+    });
   }
 
   async verifyHashChain(): Promise<AuditChainVerification> {
@@ -89,6 +154,26 @@ export class AuditService {
   }
 }
 
+function exportFilterMetadata(filters: JournalListFilters): Record<string, string> {
+  const meta: Record<string, string> = {};
+  if (filters.action) {
+    meta.action = filters.action;
+  }
+  if (filters.actor) {
+    meta.actor = filters.actor;
+  }
+  if (filters.objectType) {
+    meta.objectType = filters.objectType;
+  }
+  if (filters.occurredFrom) {
+    meta.from = filters.occurredFrom.toISOString();
+  }
+  if (filters.occurredTo) {
+    meta.to = filters.occurredTo.toISOString();
+  }
+  return meta;
+}
+
 function toListItem(row: AuditEvent): AuditListItem {
   return {
     id: row.id,
@@ -100,17 +185,6 @@ function toListItem(row: AuditEvent): AuditListItem {
     objectId: row.objectId,
     metadata: { ...row.metadata },
   };
-}
-
-function normalizeAction(raw: unknown): string | null {
-  if (raw === undefined || raw === null || raw === '') {
-    return null;
-  }
-  if (typeof raw !== 'string') {
-    throw new BadRequestException('Invalid action filter');
-  }
-  const trimmed = raw.trim();
-  return trimmed.length > 0 ? trimmed : null;
 }
 
 function encodeJournalCursor(row: AuditEvent): string {

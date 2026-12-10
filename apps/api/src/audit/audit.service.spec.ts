@@ -39,7 +39,8 @@ describe('AuditService', () => {
     }),
   };
 
-  const service = new AuditService(events as unknown as typeof AuditEvent);
+  const auditRecorder = { record: jest.fn().mockResolvedValue(undefined) };
+  const service = new AuditService(events as unknown as typeof AuditEvent, auditRecorder as never);
 
   beforeEach(() => {
     rows.length = 0;

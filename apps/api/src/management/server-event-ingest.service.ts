@@ -31,11 +31,11 @@ export function mapServerEvent(event: ServerEvent) {
     objectType: SERVER_EVENT_OBJECT_TYPE,
     objectId: event.id,
     metadata: {
+      ...(event.metadata ?? {}),
       source: 'server',
       kind: event.kind,
       message: event.message,
       serverOccurredAt: event.occurredAt,
-      ...(event.metadata ?? {}),
     },
   };
 }

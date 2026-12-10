@@ -10,6 +10,26 @@ describe('ServerEventIngestService', () => {
     metadata: { thumbprint: 'abc' },
   };
 
+  it('does not let server metadata override fixed journal fields', () => {
+    const overridden = mapServerEvent({
+      ...sample,
+      metadata: {
+        source: 'spoof',
+        kind: 'spoof',
+        message: 'spoof',
+        serverOccurredAt: '1999-01-01T00:00:00Z',
+        thumbprint: 'abc',
+      },
+    });
+    expect(overridden.metadata).toEqual({
+      thumbprint: 'abc',
+      source: 'server',
+      kind: 'sign',
+      message: 'Document signed',
+      serverOccurredAt: '2026-06-01T10:00:00+03:00',
+    });
+  });
+
   it('maps server events to journal rows marked as server-sourced', () => {
     expect(mapServerEvent(sample)).toEqual({
       action: 'server.sign',
