@@ -53,12 +53,23 @@ describe('app shell', () => {
     vi.stubGlobal('IntersectionObserver', IdleObserver);
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => ({
-        ok: true,
-        status: 200,
-        statusText: 'OK',
-        json: async () => ({ items: [], nextCursor: null }),
-      })),
+      vi.fn(async (input: RequestInfo) => {
+        const url = String(input);
+        if (url.includes('/api/settings') && !url.includes('/history')) {
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            json: async () => ({ revision: 0, items: [] }),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          json: async () => ({ items: [], nextCursor: null }),
+        };
+      }),
     );
     await i18n.changeLanguage('ru');
   });
