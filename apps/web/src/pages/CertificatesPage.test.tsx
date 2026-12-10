@@ -5,10 +5,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { i18n } from '../i18n';
 import { CertificatesPage } from './CertificatesPage';
 
+const authRole = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'OPERATOR' }));
+
 vi.mock('../auth/AuthProvider', () => ({
   useAuth: () => ({
     token: 'token',
-    user: { id: '1', email: 'admin@example.com', role: 'ADMIN' as const },
+    user: { id: '1', email: 'admin@example.com', role: authRole.role },
     login: async () => {},
     logout: () => {},
   }),
@@ -35,10 +37,13 @@ const certificate = {
   notAfter: '2030-01-01T00:00:00.000Z',
   keyUsage: [],
   hasPrivateKey: false,
+  status: 'valid' as const,
+  revokedAt: null,
 };
 
 describe('CertificatesPage', () => {
   beforeEach(async () => {
+    authRole.role = 'ADMIN';
     vi.stubGlobal('IntersectionObserver', IdleObserver);
     await i18n.changeLanguage('ru');
   });
@@ -82,6 +87,32 @@ describe('CertificatesPage', () => {
         ),
       ).toBe(true);
     });
+    vi.unstubAllGlobals();
+  });
+
+  it('hides delete and revoke actions for an operator', async () => {
+    authRole.role = 'OPERATOR';
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      json: async () => ({ items: [certificate], nextCursor: null }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const user = userEvent.setup();
+    render(
+      <I18nextProvider i18n={i18n}>
+        <CertificatesPage />
+      </I18nextProvider>,
+    );
+
+    expect(await screen.findByText('CN=Root')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Подробнее' }));
+    expect(screen.getByRole('button', { name: 'Экспорт' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Удалить' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Отозвать' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Импорт сертификата' })).toBeInTheDocument();
     vi.unstubAllGlobals();
   });
 });
