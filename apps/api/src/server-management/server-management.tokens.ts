@@ -1,0 +1,1 @@
+export const SERVER_MANAGEMENT = Symbol('SERVER_MANAGEMENT');

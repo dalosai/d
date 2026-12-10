@@ -8,6 +8,7 @@ import {
   type ManagedCertificate,
 } from '@cryptoarm/contracts';
 import { CertificateMetadata } from '../database/models/certificate-metadata.model';
+import { managedCertificateSchema } from '../server-management/managed-certificate.schema';
 
 @Injectable()
 export class CertificatesService {
@@ -17,11 +18,14 @@ export class CertificatesService {
   ) {}
 
   async upsertFromManaged(input: ManagedCertificate): Promise<ManagedCertificate> {
-    const payload = fromManaged(input);
-    const existing = await this.certificates.findOne({
-      where: { store: payload.store, thumbprintSha1: payload.thumbprintSha1 },
+    const parsed = managedCertificateSchema.safeParse(input);
+    if (!parsed.success) {
+      throw new BadRequestException('Invalid certificate metadata');
+    }
+    const payload = fromManaged(parsed.data);
+    const [row] = await this.certificates.upsert(payload, {
+      conflictFields: ['store', 'thumbprint_sha1'],
     });
-    const row = existing ? await existing.update(payload) : await this.certificates.create(payload);
     return toManaged(row);
   }
 
@@ -104,8 +108,7 @@ export function toManaged(row: CertificateMetadata): ManagedCertificate {
 }
 
 function searchWhere(q: string) {
-  const safe = q.replace(/[%_]/g, '');
-  const pattern = `%${safe}%`;
+  const pattern = `%${escapeLikePattern(q)}%`;
   const hex = q.replace(/[^0-9a-f]/gi, '').toLowerCase();
   const thumbConditions =
     hex.length >= 4
@@ -146,6 +149,10 @@ function parseStore(raw: unknown): CertStore | null {
 
 function encodeCursor(id: string): string {
   return Buffer.from(id, 'utf8').toString('base64url');
+}
+
+export function escapeLikePattern(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
 }
 
 function decodeCursor(raw: unknown): string | null {
