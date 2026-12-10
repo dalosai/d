@@ -8,6 +8,7 @@ import { AppConfigModule } from './config/app-config.module';
 import { validateEnv } from './config/env';
 import { HealthModule } from './health/health.module';
 import { DatabaseModule } from './database/database.module';
+import { ManagementModule } from './management/management.module';
 import { SettingsModule } from './settings/settings.module';
 import { UsersModule } from './users/users.module';
 
@@ -24,6 +25,7 @@ import { UsersModule } from './users/users.module';
     HealthModule,
     AuthModule,
     SettingsModule,
+    ManagementModule,
     CertificatesModule,
     AuditModule,
     UsersModule,

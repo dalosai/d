@@ -1,11 +1,18 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  type OnModuleDestroy,
+} from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/sequelize';
+import { EventEmitter } from 'node:events';
 import { Sequelize } from 'sequelize-typescript';
 import {
   SERVER_SETTINGS,
   getSetting,
   maskSecret,
   validateSettingValue,
+  type EffectiveConfig,
   type SettingDefinition,
 } from '@cryptoarm/contracts';
 import { SettingValue } from '../database/models/setting-value.model';
@@ -22,13 +29,28 @@ export interface SettingsSnapshot {
   items: SettingItem[];
 }
 
+const CONFIG_LONG_POLL_MS = 30_000;
+
+const RESTART_REQUIRED_KEYS = SERVER_SETTINGS.filter((item) => item.apply === 'restart').map(
+  (item) => item.key,
+);
+const ENTRYPOINT_REQUIRED_KEYS = SERVER_SETTINGS.filter((item) => item.apply === 'entrypoint').map(
+  (item) => item.key,
+);
+
 @Injectable()
-export class SettingsService {
+export class SettingsService implements OnModuleDestroy {
+  private readonly revisionEvents = new EventEmitter();
+
   constructor(
     @InjectModel(SettingValue) private readonly values: typeof SettingValue,
     @InjectModel(SettingsMeta) private readonly meta: typeof SettingsMeta,
     @InjectConnection() private readonly sequelize: Sequelize,
   ) {}
+
+  onModuleDestroy(): void {
+    this.revisionEvents.removeAllListeners();
+  }
 
   async snapshot(): Promise<SettingsSnapshot> {
     const [stored, revision] = await Promise.all([this.values.findAll(), this.revision()]);
@@ -72,7 +94,71 @@ export class SettingsService {
       current.revision = String(BigInt(current.revision) + 1n);
       await current.save({ transaction });
     });
-    return this.snapshot();
+    const next = await this.snapshot();
+    this.revisionEvents.emit('change', next.revision);
+    return next;
+  }
+
+  async effectiveConfig(): Promise<EffectiveConfig> {
+    const [stored, revision] = await Promise.all([this.values.findAll(), this.revision()]);
+    const values: Record<string, string> = {};
+    for (const row of stored) {
+      values[row.key] = row.value;
+    }
+    return {
+      revision,
+      values,
+      restartRequired: RESTART_REQUIRED_KEYS,
+      entrypointRequired: ENTRYPOINT_REQUIRED_KEYS,
+    };
+  }
+
+  async waitForConfigChange(sinceRevision: number, signal?: AbortSignal): Promise<EffectiveConfig> {
+    const current = await this.effectiveConfig();
+    if (current.revision > sinceRevision) {
+      return current;
+    }
+    return new Promise<EffectiveConfig>((resolve, reject) => {
+      let settled = false;
+      const finish = (config: EffectiveConfig) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        cleanup();
+        resolve(config);
+      };
+
+      const onChange = async (revision: number) => {
+        if (revision <= sinceRevision) {
+          return;
+        }
+        finish(await this.effectiveConfig());
+      };
+
+      const onTimeout = () => {
+        void this.effectiveConfig().then(finish);
+      };
+
+      const onAbort = () => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        cleanup();
+        reject(signal?.reason ?? new Error('Aborted'));
+      };
+
+      const cleanup = () => {
+        clearTimeout(timer);
+        this.revisionEvents.off('change', onChange);
+        signal?.removeEventListener('abort', onAbort);
+      };
+
+      const timer = setTimeout(onTimeout, CONFIG_LONG_POLL_MS);
+      this.revisionEvents.on('change', onChange);
+      signal?.addEventListener('abort', onAbort, { once: true });
+    });
   }
 
   private known(key: string): SettingDefinition {

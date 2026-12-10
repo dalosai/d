@@ -60,4 +60,22 @@ describe('SettingsService', () => {
     expect(kept.revision).toBe(2);
     expect((await service.reveal('API_KEYS')).value).toBe('alpha,beta');
   });
+
+  it('builds an effective snapshot with plaintext secrets and catalog apply lists', async () => {
+    await service.write('PORT', '3040');
+    await service.write('API_KEYS', 'alpha,beta');
+    const effective = await service.effectiveConfig();
+    expect(effective.revision).toBe(2);
+    expect(effective.values).toEqual({ PORT: '3040', API_KEYS: 'alpha,beta' });
+    expect(effective.restartRequired).toContain('PORT');
+    expect(effective.entrypointRequired).toContain('TRUSTED_LICENSE');
+  });
+
+  it('long-poll returns when the revision moves past since', async () => {
+    const wait = service.waitForConfigChange(0);
+    await service.write('PORT', '3038');
+    const effective = await wait;
+    expect(effective.revision).toBe(1);
+    expect(effective.values.PORT).toBe('3038');
+  });
 });
