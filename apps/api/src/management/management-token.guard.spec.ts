@@ -25,9 +25,7 @@ describe('ManagementTokenGuard', () => {
     );
 
     expect(() => guard.canActivate(contextWithAuth(undefined))).toThrow(UnauthorizedException);
-    expect(() => guard.canActivate(contextWithAuth('Bearer short'))).toThrow(
-      UnauthorizedException,
-    );
+    expect(() => guard.canActivate(contextWithAuth('Bearer short'))).toThrow(UnauthorizedException);
     expect(() => guard.canActivate(contextWithAuth('Bearer wrong-management-token'))).toThrow(
       UnauthorizedException,
     );
