@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { SequelizeModule } from '@nestjs/sequelize';
+import { AuditRecorderModule } from '../audit/audit-recorder.module';
 import { AuthModule } from '../auth/auth.module';
 import { RefreshToken } from '../database/models/refresh-token.model';
 import { User } from '../database/models/user.model';
@@ -7,7 +8,7 @@ import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 
 @Module({
-  imports: [AuthModule, SequelizeModule.forFeature([User, RefreshToken])],
+  imports: [AuthModule, AuditRecorderModule, SequelizeModule.forFeature([User, RefreshToken])],
   controllers: [UsersController],
   providers: [UsersService],
 })

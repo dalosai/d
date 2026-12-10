@@ -6,6 +6,9 @@ import { AuditEvent } from '../database/models/audit-event.model';
 import { computeAuditHash } from './audit-hash';
 import type { AuditEventInput, AuditRecorder } from './audit-recorder';
 
+/** Serializes hash-chain appends across concurrent transactions. */
+const AUDIT_CHAIN_ADVISORY_LOCK_KEY = 484_280_013;
+
 @Injectable()
 export class SequelizeAuditRecorder implements AuditRecorder {
   constructor(
@@ -15,12 +18,15 @@ export class SequelizeAuditRecorder implements AuditRecorder {
 
   async record(event: AuditEventInput, options?: { transaction?: Transaction }): Promise<void> {
     const run = async (transaction: Transaction) => {
+      await this.sequelize.query('SELECT pg_advisory_xact_lock($1)', {
+        bind: [AUDIT_CHAIN_ADVISORY_LOCK_KEY],
+        transaction,
+      });
       const tail = await this.events.findOne({
         order: [
           ['occurredAt', 'DESC'],
           ['id', 'DESC'],
         ],
-        lock: transaction.LOCK.UPDATE,
         transaction,
       });
       const occurredAt = new Date();

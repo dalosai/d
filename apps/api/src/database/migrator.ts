@@ -8,6 +8,7 @@ import * as settings from './migrations/20261206130000-settings';
 import * as settingsHistory from './migrations/20261210120000-settings-history';
 import * as certificateMetadata from './migrations/20261210140000-certificate-metadata';
 import * as certificateRevokedAt from './migrations/20261210160000-certificate-revoked-at';
+import * as auditTruncateGuard from './migrations/20261210180000-audit-truncate-guard';
 import * as refreshTokens from './migrations/20261130130000-refresh-tokens';
 
 export function createSequelize(databaseUrl: string): SequelizeType {
@@ -64,6 +65,11 @@ export function createMigrator(sequelize: SequelizeType) {
         name: '20261210160000-certificate-revoked-at',
         up: certificateRevokedAt.up,
         down: certificateRevokedAt.down,
+      },
+      {
+        name: '20261210180000-audit-truncate-guard',
+        up: auditTruncateGuard.up,
+        down: auditTruncateGuard.down,
       },
     ],
     context: sequelize.getQueryInterface(),

@@ -43,11 +43,14 @@ describe('SettingsService', () => {
       work({ LOCK: { UPDATE: 'UPDATE' } }),
   };
   const actor = { actorUserId: 'user-id', actorEmail: 'admin@example.com' };
+  const audit = { record: jest.fn(async () => undefined) };
+
   const service = new SettingsService(
     valueModel as unknown as typeof SettingValue,
     metaModel as unknown as typeof SettingsMeta,
     changeModel as unknown as typeof SettingChange,
     sequelize as unknown as Sequelize,
+    audit,
   );
 
   beforeEach(() => {

@@ -56,13 +56,29 @@ export class AuthService implements OnModuleInit {
   }
 
   async login(email: string, password: string): Promise<IssuedSession> {
-    const user = await this.users.findOne({ where: { email: email.toLowerCase() } });
+    const normalized = email.toLowerCase();
+    const user = await this.users.findOne({ where: { email: normalized } });
     const hash = user?.passwordHash ?? this.dummyHash;
     const matches = await argon2.verify(hash, password);
     if (!user || !user.passwordHash || !matches || user.disabledAt) {
+      await this.audit.record({
+        action: 'auth.login.failed',
+        actorUserId: user?.id ?? null,
+        actorEmail: normalized,
+        metadata: {},
+      });
       throw new UnauthorizedException('Invalid credentials');
     }
-    return this.issue(user);
+    const session = await this.issue(user);
+    await this.audit.record({
+      action: 'auth.login',
+      actorUserId: user.id,
+      actorEmail: user.email,
+      objectType: 'user',
+      objectId: user.id,
+      metadata: {},
+    });
+    return session;
   }
 
   async loginWithOidcIdentity(input: {
@@ -86,7 +102,16 @@ export class AuthService implements OnModuleInit {
         role: input.role,
         externalSubject: input.subject,
       });
-      return this.issue(created);
+      const session = await this.issue(created);
+      await this.audit.record({
+        action: 'auth.login',
+        actorUserId: created.id,
+        actorEmail: created.email,
+        objectType: 'user',
+        objectId: created.id,
+        metadata: { provider: 'oidc' },
+      });
+      return session;
     }
     if (existing.disabledAt) {
       throw new UnauthorizedException();
@@ -100,7 +125,16 @@ export class AuthService implements OnModuleInit {
       existing.email = email;
     }
     await existing.save();
-    return this.issue(existing);
+    const session = await this.issue(existing);
+    await this.audit.record({
+      action: 'auth.login',
+      actorUserId: existing.id,
+      actorEmail: existing.email,
+      objectType: 'user',
+      objectId: existing.id,
+      metadata: { provider: 'oidc' },
+    });
+    return session;
   }
 
   async refresh(rawToken: string | undefined): Promise<IssuedSession> {
@@ -146,10 +180,23 @@ export class AuthService implements OnModuleInit {
     if (!rawToken) {
       return;
     }
+    const tokenHash = hashRefreshToken(rawToken);
+    const row = await this.refreshTokens.findOne({ where: { tokenHash, revokedAt: null } });
     await this.refreshTokens.update(
       { revokedAt: new Date() },
-      { where: { tokenHash: hashRefreshToken(rawToken), revokedAt: null } },
+      { where: { tokenHash, revokedAt: null } },
     );
+    if (row) {
+      const user = await this.users.findByPk(row.userId);
+      await this.audit.record({
+        action: 'auth.logout',
+        actorUserId: user?.id ?? null,
+        actorEmail: user?.email ?? null,
+        objectType: 'user',
+        objectId: user?.id ?? null,
+        metadata: {},
+      });
+    }
   }
 
   async changePassword(

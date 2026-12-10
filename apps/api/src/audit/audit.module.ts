@@ -10,6 +10,6 @@ import { AuditService } from './audit.service';
   imports: [AuthModule, AuditRecorderModule, SequelizeModule.forFeature([AuditEvent])],
   controllers: [AuditController],
   providers: [AuditService],
-  exports: [AuditRecorderModule],
+  exports: [AuditRecorderModule, AuditService],
 })
 export class AuditModule {}

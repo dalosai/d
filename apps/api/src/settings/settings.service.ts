@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Inject,
   Injectable,
   NotFoundException,
   type OnModuleDestroy,
@@ -19,6 +20,7 @@ import {
   type EffectiveConfig,
   type SettingDefinition,
 } from '@cryptoarm/contracts';
+import { AUDIT_RECORDER, type AuditRecorder } from '../audit/audit-recorder';
 import { SettingChange } from '../database/models/setting-change.model';
 import { SettingValue } from '../database/models/setting-value.model';
 import { SettingsMeta } from '../database/models/settings-meta.model';
@@ -73,6 +75,7 @@ export class SettingsService implements OnModuleDestroy {
     @InjectModel(SettingsMeta) private readonly meta: typeof SettingsMeta,
     @InjectModel(SettingChange) private readonly changes: typeof SettingChange,
     @InjectConnection() private readonly sequelize: Sequelize,
+    @Inject(AUDIT_RECORDER) private readonly audit: AuditRecorder,
   ) {
     this.revisionEvents.setMaxListeners(0);
   }
@@ -174,6 +177,14 @@ export class SettingsService implements OnModuleDestroy {
     });
     const next = await this.snapshot();
     this.revisionEvents.emit('change', next.revision);
+    await this.audit.record({
+      action: 'settings.update',
+      actorUserId: actor.actorUserId,
+      actorEmail: actor.actorEmail,
+      objectType: 'setting',
+      objectId: key,
+      metadata: { secret: definition.secret },
+    });
     return next;
   }
 

@@ -82,7 +82,11 @@ describe('API against PostgreSQL', () => {
       .get('/api/audit-events')
       .set(auth)
       .expect(200);
-    expect(journal.body).toEqual({ items: [], nextCursor: null });
+    expect(journal.body.items.length).toBeGreaterThan(0);
+    expect(journal.body.items.every((row: { action: string }) => row.action.startsWith('auth.'))).toBe(
+      true,
+    );
+    expect(JSON.stringify(journal.body)).not.toContain('wrong-password');
   });
 
   it('rejects changes to the append-only journal', async () => {
