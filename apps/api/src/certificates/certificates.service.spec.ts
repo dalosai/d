@@ -6,7 +6,7 @@ import type { ManagedCertificate } from '@cryptoarm/contracts';
 import { AUDIT_RECORDER } from '../audit/audit-recorder';
 import { CertificateMetadata } from '../database/models/certificate-metadata.model';
 import { SERVER_MANAGEMENT } from '../server-management/server-management.tokens';
-import { CertificatesService, escapeLikePattern } from './certificates.service';
+import { CertificatesService, escapeLikePattern, toManaged } from './certificates.service';
 
 const sample: ManagedCertificate = {
   store: 'MY',
@@ -17,7 +17,7 @@ const sample: ManagedCertificate = {
   thumbprintSha256: 'BB22',
   signatureAlgorithmOid: '1.2.643.7.1.1.1.1',
   notBefore: '2025-01-01T00:00:00.000Z',
-  notAfter: '2027-01-01T00:00:00.000Z',
+  notAfter: '2030-01-01T00:00:00.000Z',
   keyUsage: ['digitalSignature'],
   hasPrivateKey: true,
 };
@@ -82,6 +82,7 @@ describe('CertificatesService', () => {
       thumbprintSha256: 'bb22',
       notBefore: new Date(sample.notBefore),
       notAfter: new Date(sample.notAfter),
+      revokedAt: null,
     };
     upsert.mockResolvedValue([row]);
 
@@ -93,6 +94,8 @@ describe('CertificatesService', () => {
     );
     expect(result.subject).toBe('CN=Alice');
     expect(result.thumbprintSha1).toBe('aa11');
+    expect(result.status).toBe('valid');
+    expect(result.revokedAt).toBeNull();
   });
 
   it('rejects invalid certificate metadata on upsert', async () => {
@@ -114,6 +117,7 @@ describe('CertificatesService', () => {
       thumbprintSha256: 'bb22',
       notBefore: new Date(sample.notBefore),
       notAfter: new Date(sample.notAfter),
+      revokedAt: null,
     };
     findAll.mockResolvedValue([row]);
 
@@ -144,11 +148,24 @@ describe('CertificatesService', () => {
       thumbprintSha1: 'aa11',
       thumbprintSha256: 'bb22',
     });
-    upsert.mockResolvedValue([]);
+    const row = {
+      ...sample,
+      thumbprintSha1: 'aa11',
+      thumbprintSha256: 'bb22',
+      notBefore: new Date(sample.notBefore),
+      notAfter: new Date(sample.notAfter),
+      revokedAt: null,
+    };
+    upsert.mockResolvedValue([row]);
 
     const result = await service.importCertificate(actor, { store: 'MY', derBase64: 'AQID' });
 
     expect(result.thumbprintSha1).toBe('aa11');
+    expect(result.status).toBe('valid');
+    expect(upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ revokedAt: null }),
+      expect.any(Object),
+    );
     expect(record).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'certificate.import' }),
       expect.any(Object),
@@ -167,5 +184,29 @@ describe('CertificatesService', () => {
       expect.any(Object),
     );
     expect(upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe('toManaged', () => {
+  const base = {
+    store: 'MY' as const,
+    subject: 'CN=Test',
+    issuer: 'CN=CA',
+    serial: '01',
+    thumbprintSha1: 'aa11',
+    thumbprintSha256: 'bb22',
+    signatureAlgorithmOid: '1.2.3',
+    notBefore: new Date('2025-01-01T00:00:00.000Z'),
+    notAfter: new Date('2026-02-01T00:00:00.000Z'),
+    keyUsage: ['digitalSignature'],
+    hasPrivateKey: true,
+    revokedAt: null as Date | null,
+  };
+
+  it('exposes revoked status and revokedAt', () => {
+    const revokedAt = new Date('2026-01-15T08:00:00.000Z');
+    const result = toManaged({ ...base, revokedAt });
+    expect(result.status).toBe('revoked');
+    expect(result.revokedAt).toBe(revokedAt.toISOString());
   });
 });

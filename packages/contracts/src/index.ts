@@ -30,16 +30,18 @@ export type { ConsoleUser, UpdateConsoleUser } from './users';
 export { clampPageLimit, DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from './cursor';
 export type { CursorPage } from './cursor';
 
-export { CERT_STORES } from './management';
+export { CERT_STORES, CERTIFICATE_STATUSES } from './management';
 export type {
   AdminManagement,
   CertStore,
   CertStorePage,
+  CertificateStatus,
   EffectiveConfig,
   ManagedCertificate,
   ServerEvent,
   ServerManagement,
   SettingApply,
+  StoredCertificate,
 } from './management';
 
 export {
