@@ -134,6 +134,69 @@ describe('immutable journal', () => {
       .expect(400);
   });
 
+  it('denies journal CSV export to operators and allows admins with filters', async () => {
+    const users = app.get<typeof User>(getModelToken(User));
+    await users.create({
+      email: 'export-operator@example.com',
+      passwordHash: await argon2.hash('Operator123!', { type: argon2.argon2id }),
+      role: 'OPERATOR',
+    });
+    const operator = await server()
+      .post('/api/auth/login')
+      .send({ email: 'export-operator@example.com', password: 'Operator123!' })
+      .expect(201);
+
+    await server()
+      .get('/api/audit-events/export')
+      .set('Authorization', `Bearer ${operator.body.accessToken}`)
+      .expect(403);
+
+    const recorder = app.get(AUDIT_RECORDER);
+    await recorder.record({
+      action: 'test.export.alpha',
+      actorUserId: null,
+      actorEmail: 'alpha@example.com',
+      objectType: 'demo',
+      objectId: 'demo-1',
+      metadata: { tag: 'alpha' },
+    });
+    await recorder.record({
+      action: 'test.export.beta',
+      actorUserId: null,
+      actorEmail: 'beta@example.com',
+      objectType: 'demo',
+      objectId: 'demo-2',
+      metadata: { tag: 'beta' },
+    });
+
+    const token = await adminToken();
+    const exported = await server()
+      .get('/api/audit-events/export?action=test.export.alpha')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(exported.headers['content-type']).toContain('text/csv');
+    expect(exported.text).toContain('test.export.alpha');
+    expect(exported.text).not.toContain('test.export.beta');
+
+    const exportRows = await server()
+      .get('/api/audit-events?action=journal.export&limit=5')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(exportRows.body.items[0]?.action).toBe('journal.export');
+    expect(exportRows.body.items[0]?.metadata?.rowCount).toBe(1);
+
+    const filtered = await server()
+      .get('/api/audit-events?actor=alpha@example.com&objectType=demo&limit=10')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(
+      filtered.body.items.every(
+        (row: { actorEmail: string | null; objectType: string | null }) =>
+          row.actorEmail === 'alpha@example.com' && row.objectType === 'demo',
+      ),
+    ).toBe(true);
+  });
+
   it('rejects truncate on audit_events and setting_changes', async () => {
     const sequelize = app.get<Sequelize>(getConnectionToken());
     await expect(sequelize.query('TRUNCATE audit_events')).rejects.toThrow(/truncated|truncate/i);
