@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { BadGatewayException, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AppConfigService } from '../config/app-config.service';
 import { HttpServerManagementClient } from './http-server-management.client';
@@ -59,7 +59,11 @@ describe('HttpServerManagementClient', () => {
         derBase64: 'AQID',
         password: 'super-secret-pfx-password',
       }),
-    ).rejects.toThrow('КриптоАРМ Server responded with 500');
+    ).rejects.toThrow(BadGatewayException);
+
+    expect(warnSpy).toHaveBeenCalledWith(
+      'КриптоАРМ Server returned 500 for POST /api/management/certificates',
+    );
 
     expect(fetchMock).toHaveBeenCalledWith(
       'http://cryptoarm.test:3037/api/management/certificates',
@@ -78,6 +82,7 @@ describe('HttpServerManagementClient', () => {
 
     const logged = warnSpy.mock.calls.flat().join(' ');
     expect(logged).not.toContain('super-secret-pfx-password');
+    expect(logged).not.toContain('upstream failure');
   });
 
   it('parses a certificate list response', async () => {

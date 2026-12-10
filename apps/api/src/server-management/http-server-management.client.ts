@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadGatewayException, GatewayTimeoutException, Injectable, Logger } from '@nestjs/common';
 import {
   CERT_STORES,
   type CertStore,
@@ -77,15 +77,23 @@ export class HttpServerManagementClient implements ServerManagement {
     if (!CERT_STORES.includes(input.store)) {
       throw new Error('Invalid certificate store');
     }
-    const body = await this.requestJson('POST', '/api/management/certificates', {
-      store: input.store,
-      derBase64: input.derBase64,
-      ...(input.password !== undefined ? { password: input.password } : {}),
-    });
+    const body = await this.requestJson(
+      'POST',
+      '/api/management/certificates',
+      {
+        store: input.store,
+        derBase64: input.derBase64,
+        ...(input.password !== undefined ? { password: input.password } : {}),
+      },
+      [200],
+      { omitErrorBodyFromLogs: true },
+    );
     const parsed = managedCertificateSchema.safeParse(body);
     if (!parsed.success) {
-      this.logger.warn('Unexpected import certificate response from КриптоАРМ Server');
-      throw new Error('Invalid certificate response from КриптоАРМ Server');
+      this.logger.warn(
+        'Unexpected import certificate response shape from КриптоАРМ Server (POST /api/management/certificates)',
+      );
+      throw new BadGatewayException('Invalid certificate response from КриптоАРМ Server');
     }
     return normalizeThumbprints(parsed.data);
   }
@@ -101,7 +109,7 @@ export class HttpServerManagementClient implements ServerManagement {
     );
     const parsed = exportBodySchema.safeParse(body);
     if (!parsed.success) {
-      throw new Error('Invalid export response from КриптоАРМ Server');
+      throw new BadGatewayException('Invalid export response from КриптоАРМ Server');
     }
     return parsed.data;
   }
@@ -137,6 +145,7 @@ export class HttpServerManagementClient implements ServerManagement {
     path: string,
     jsonBody?: Record<string, unknown>,
     okStatuses: number[] = [200],
+    options?: { omitErrorBodyFromLogs?: boolean },
   ): Promise<unknown> {
     const base = this.requireBaseUrl();
     const url = `${base}${path}`;
@@ -156,15 +165,19 @@ export class HttpServerManagementClient implements ServerManagement {
       this.logger.warn(
         `КриптоАРМ Server request failed (${method} ${path}): ${error instanceof Error ? error.message : 'network error'}`,
       );
-      throw error;
+      throw new GatewayTimeoutException('КриптоАРМ Server is unreachable');
     }
 
     if (!okStatuses.includes(response.status)) {
-      const snippet = await response.text().catch(() => '');
-      this.logger.warn(
-        `КриптоАРМ Server returned ${response.status} for ${method} ${path}${snippet ? `: ${snippet.slice(0, 200)}` : ''}`,
-      );
-      throw new Error(`КриптоАРМ Server responded with ${response.status}`);
+      if (!options?.omitErrorBodyFromLogs) {
+        const snippet = await response.text().catch(() => '');
+        this.logger.warn(
+          `КриптоАРМ Server returned ${response.status} for ${method} ${path}${snippet ? `: ${snippet.slice(0, 200)}` : ''}`,
+        );
+      } else {
+        this.logger.warn(`КриптоАРМ Server returned ${response.status} for ${method} ${path}`);
+      }
+      throw new BadGatewayException(`КриптоАРМ Server responded with ${response.status}`);
     }
 
     if (response.status === 204) {
@@ -177,7 +190,8 @@ export class HttpServerManagementClient implements ServerManagement {
     try {
       return JSON.parse(text) as unknown;
     } catch {
-      throw new Error('Invalid JSON from КриптоАРМ Server');
+      this.logger.warn(`Invalid JSON from КриптоАРМ Server (${method} ${path})`);
+      throw new BadGatewayException('Invalid JSON from КриптоАРМ Server');
     }
   }
 }

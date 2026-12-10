@@ -208,7 +208,9 @@ describe('local session against PostgreSQL', () => {
     const certificates = await server().get('/api/certificates').set(auth).expect(200);
     expect(certificates.body).toEqual({ items: [], nextCursor: null });
     const journal = await server().get('/api/audit-events').set(auth).expect(200);
-    expect(journal.body).toEqual({ items: [], nextCursor: null });
+    expect(journal.body).toEqual(
+      expect.objectContaining({ items: expect.any(Array), nextCursor: null }),
+    );
     await server().get('/api/permission-probe/settings-write').set(auth).expect(403);
 
     const admin = await login();

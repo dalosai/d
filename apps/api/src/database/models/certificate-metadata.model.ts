@@ -43,6 +43,9 @@ export class CertificateMetadata extends Model {
   @Column({ type: DataType.BOOLEAN, allowNull: false, defaultValue: false })
   declare hasPrivateKey: boolean;
 
+  @Column({ type: DataType.DATE, allowNull: true })
+  declare revokedAt: Date | null;
+
   @CreatedAt
   declare createdAt: Date;
 

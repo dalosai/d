@@ -5,6 +5,8 @@ import * as argon2 from 'argon2';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { CertificatesService } from '../src/certificates/certificates.service';
+import { MockServerManagement } from '../src/server-management/mock-server-management';
+import { SERVER_MANAGEMENT } from '../src/server-management/server-management.tokens';
 import {
   CERTIFICATE_EXPIRY_WARNING_DAYS,
   isCertificateExpiring,
@@ -17,6 +19,7 @@ import { User } from '../src/database/models/user.model';
 describe('certificate metadata against PostgreSQL', () => {
   let app: INestApplication;
   let certificates: CertificatesService;
+  let server: MockServerManagement;
 
   beforeAll(async () => {
     const databaseUrl = process.env.DATABASE_URL;
@@ -33,6 +36,7 @@ describe('certificate metadata against PostgreSQL', () => {
     configureApp(app, app.get(AppConfigService));
     await app.init();
     certificates = app.get(CertificatesService);
+    server = app.get(SERVER_MANAGEMENT) as MockServerManagement;
 
     const users = app.get<typeof User>(getModelToken(User));
     await users.create({
@@ -46,10 +50,10 @@ describe('certificate metadata against PostgreSQL', () => {
     await app.close();
   });
 
-  async function token(): Promise<string> {
+  async function token(email = 'operator@example.com', password = 'Operator123!'): Promise<string> {
     const response = await request(app.getHttpServer())
       .post('/api/auth/login')
-      .send({ email: 'operator@example.com', password: 'Operator123!' })
+      .send({ email, password })
       .expect(201);
     return response.body.accessToken as string;
   }
@@ -130,5 +134,71 @@ describe('certificate metadata against PostgreSQL', () => {
       .expect(200);
     expect(byThumbprint.body.items).toHaveLength(1);
     expect(byThumbprint.body.items[0].thumbprintSha1).toBe('abcd1234');
+  });
+
+  it('lets an operator import into ROOT and MY, export, and read journal entries', async () => {
+    server.reset();
+    const auth = `Bearer ${await token()}`;
+
+    const root = await request(app.getHttpServer())
+      .post('/api/certificates/import')
+      .set('Authorization', auth)
+      .send({ store: 'ROOT', derBase64: Buffer.from('root-cert-bytes').toString('base64') })
+      .expect(201);
+    expect(root.body.store).toBe('ROOT');
+
+    const my = await request(app.getHttpServer())
+      .post('/api/certificates/import')
+      .set('Authorization', auth)
+      .send({
+        store: 'MY',
+        derBase64: Buffer.from('user-cert-bytes').toString('base64'),
+        password: 'pfx-password-not-logged',
+      })
+      .expect(201);
+    expect(my.body.store).toBe('MY');
+    expect(my.body.hasPrivateKey).toBe(true);
+
+    const exported = await request(app.getHttpServer())
+      .get(`/api/certificates/MY/${my.body.thumbprintSha1}/export`)
+      .set('Authorization', auth)
+      .expect(200);
+    expect(exported.body.derBase64).toBeTruthy();
+    expect(exported.body.privateKey).toBeUndefined();
+
+    const journal = await request(app.getHttpServer())
+      .get('/api/audit-events')
+      .query({ action: 'certificate.import', limit: 20 })
+      .set('Authorization', auth)
+      .expect(200);
+    expect(journal.body.items.length).toBeGreaterThanOrEqual(2);
+    expect(
+      journal.body.items.every((row: { action: string }) => row.action === 'certificate.import'),
+    ).toBe(true);
+  });
+
+  it('returns 403 when an operator deletes or revokes a certificate', async () => {
+    server.reset();
+    const auth = `Bearer ${await token()}`;
+    const imported = await request(app.getHttpServer())
+      .post('/api/certificates/import')
+      .set('Authorization', auth)
+      .send({ store: 'MY', derBase64: Buffer.from('deny-delete').toString('base64') })
+      .expect(201);
+    const thumb = imported.body.thumbprintSha1 as string;
+
+    const deleteSpy = jest.spyOn(server, 'deleteCertificate');
+
+    await request(app.getHttpServer())
+      .delete(`/api/certificates/MY/${thumb}`)
+      .set('Authorization', auth)
+      .expect(403);
+    await request(app.getHttpServer())
+      .post(`/api/certificates/MY/${thumb}/revoke`)
+      .set('Authorization', auth)
+      .expect(403);
+
+    expect(deleteSpy).not.toHaveBeenCalled();
+    deleteSpy.mockRestore();
   });
 });

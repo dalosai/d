@@ -1,8 +1,18 @@
 import { Module } from '@nestjs/common';
-import { AUDIT_RECORDER, NoopAuditRecorder } from './audit-recorder';
+import { SequelizeModule } from '@nestjs/sequelize';
+import { AuditEvent } from '../database/models/audit-event.model';
+import { AUDIT_RECORDER } from './audit-recorder';
+import { SequelizeAuditRecorder } from './sequelize-audit-recorder';
 
 @Module({
-  providers: [{ provide: AUDIT_RECORDER, useClass: NoopAuditRecorder }],
+  imports: [SequelizeModule.forFeature([AuditEvent])],
+  providers: [
+    SequelizeAuditRecorder,
+    {
+      provide: AUDIT_RECORDER,
+      useExisting: SequelizeAuditRecorder,
+    },
+  ],
   exports: [AUDIT_RECORDER],
 })
 export class AuditRecorderModule {}
