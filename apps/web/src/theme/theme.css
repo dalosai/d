@@ -264,9 +264,14 @@ button.active {
 .history-toggle {
   font-size: 0.85rem;
 }
+.history-panel {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
 .history-list {
   list-style: none;
-  margin: 8px 0 0;
+  margin: 0;
   padding: 0;
   display: grid;
   gap: 6px;

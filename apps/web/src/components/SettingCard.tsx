@@ -105,56 +105,51 @@ export function SettingCard({ definition, item, role, token, onSnapshot }: Setti
     const placeholder = definition.secret
       ? t('settings.secretPlaceholder')
       : t('settings.valuePlaceholder');
+    const labelledBy = `${inputId}-key`;
     if (definition.type === 'boolean') {
       return (
-        <label htmlFor={inputId}>
-          <span className="sr-only">{definition.key}</span>
-          <select
-            id={inputId}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            disabled={saving}
-          >
-            <option value="">{t('settings.pickValue')}</option>
-            <option value="true">true</option>
-            <option value="false">false</option>
-          </select>
-        </label>
+        <select
+          id={inputId}
+          aria-labelledby={labelledBy}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          disabled={saving}
+        >
+          <option value="">{t('settings.pickValue')}</option>
+          <option value="true">{t('settings.booleanTrue')}</option>
+          <option value="false">{t('settings.booleanFalse')}</option>
+        </select>
       );
     }
     if (definition.type === 'enum' && definition.enumValues?.length) {
       return (
-        <label htmlFor={inputId}>
-          <span className="sr-only">{definition.key}</span>
-          <select
-            id={inputId}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            disabled={saving}
-          >
-            <option value="">{t('settings.pickValue')}</option>
-            {definition.enumValues.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </label>
+        <select
+          id={inputId}
+          aria-labelledby={labelledBy}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          disabled={saving}
+        >
+          <option value="">{t('settings.pickValue')}</option>
+          {definition.enumValues.map((value) => (
+            <option key={value} value={value}>
+              {value}
+            </option>
+          ))}
+        </select>
       );
     }
     return (
-      <label htmlFor={inputId}>
-        <span className="sr-only">{definition.key}</span>
-        <input
-          id={inputId}
-          type="text"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          placeholder={placeholder}
-          disabled={saving}
-          autoComplete="off"
-        />
-      </label>
+      <input
+        id={inputId}
+        aria-labelledby={labelledBy}
+        type={definition.secret ? 'password' : 'text'}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        placeholder={placeholder}
+        disabled={saving}
+        autoComplete="off"
+      />
     );
   };
 
@@ -181,9 +176,15 @@ export function SettingCard({ definition, item, role, token, onSnapshot }: Setti
       </p>
       {definition.secret && canReveal ? (
         <div className="setting-actions">
-          <button type="button" onClick={() => void reveal()} disabled={revealing}>
-            {revealing ? t('settings.revealing') : t('settings.reveal')}
-          </button>
+          {revealed !== null ? (
+            <button type="button" onClick={() => setRevealed(null)}>
+              {t('settings.hideSecret')}
+            </button>
+          ) : (
+            <button type="button" onClick={() => void reveal()} disabled={revealing}>
+              {revealing ? t('settings.revealing') : t('settings.reveal')}
+            </button>
+          )}
           {revealError ? (
             <p className="alert" role="alert">
               {revealError}
@@ -287,38 +288,45 @@ function SettingHistoryPanel({
   if (historyLoading && history.length === 0) {
     return <p role="status">{t('list.loading')}</p>;
   }
-  if (historyError) {
-    return (
-      <p className="alert" role="alert">
-        {historyError}
-      </p>
-    );
-  }
   if (history.length === 0) {
+    if (historyError) {
+      return (
+        <p className="alert" role="alert">
+          {historyError}
+        </p>
+      );
+    }
     return <p className="hint">{t('settings.historyEmpty')}</p>;
   }
   return (
-    <ul className="history-list" aria-label={t('settings.historyFor', { key: definitionKey })}>
-      {history.map((row) => (
-        <li key={row.id} className="history-row">
-          <span className="hint">{new Date(row.changedAt).toLocaleString()}</span>
-          <span>
-            {row.actorEmail ?? t('settings.unknownActor')}
-            {row.secret ? (
-              <span className="hint"> · {t('settings.historySecret')}</span>
-            ) : (
-              <span> · {row.value ?? t('settings.unset')}</span>
-            )}
-          </span>
-        </li>
-      ))}
-      {historyCursor ? (
-        <li>
-          <button type="button" onClick={onLoadMore} disabled={historyLoading}>
-            {historyLoading ? t('list.loading') : t('settings.historyMore')}
-          </button>
-        </li>
+    <div className="history-panel">
+      <ul className="history-list" aria-label={t('settings.historyFor', { key: definitionKey })}>
+        {history.map((row) => (
+          <li key={row.id} className="history-row">
+            <span className="hint">{new Date(row.changedAt).toLocaleString()}</span>
+            <span>
+              {row.actorEmail ?? t('settings.unknownActor')}
+              {row.secret ? (
+                <span className="hint"> · {t('settings.historySecret')}</span>
+              ) : (
+                <span> · {row.value ?? t('settings.unset')}</span>
+              )}
+            </span>
+          </li>
+        ))}
+        {historyCursor ? (
+          <li>
+            <button type="button" onClick={onLoadMore} disabled={historyLoading}>
+              {historyLoading ? t('list.loading') : t('settings.historyMore')}
+            </button>
+          </li>
+        ) : null}
+      </ul>
+      {historyError ? (
+        <p className="alert" role="alert">
+          {historyError}
+        </p>
       ) : null}
-    </ul>
+    </div>
   );
 }
