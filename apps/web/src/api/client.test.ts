@@ -47,6 +47,20 @@ describe('apiSend', () => {
     expect(fetchMock.mock.calls[2]?.[1]?.headers?.get('authorization')).toBe('Bearer fresh');
   });
 
+  it('reads validation codes from JSON error bodies', async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      statusText: 'Bad Request',
+      json: async () => ({ statusCode: 400, message: 'format' }),
+    });
+
+    await expect(apiSend('/api/settings')).rejects.toMatchObject({
+      message: 'format',
+      status: 400,
+    });
+  });
+
   it('clears the access token when refresh fails', async () => {
     setAccessToken('stale');
     fetchMock

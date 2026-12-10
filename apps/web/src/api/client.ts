@@ -5,9 +5,24 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly body?: unknown,
   ) {
     super(message);
   }
+}
+
+function errorMessageFromBody(body: unknown): string | null {
+  if (!body || typeof body !== 'object') {
+    return null;
+  }
+  const message = (body as { message?: unknown }).message;
+  if (typeof message === 'string' && message.length > 0) {
+    return message;
+  }
+  if (Array.isArray(message) && message.every((part) => typeof part === 'string')) {
+    return message.join(', ');
+  }
+  return null;
 }
 
 type ApiSendInit = {
@@ -81,7 +96,14 @@ export async function apiSend<T>(path: string, init: ApiSendInit = {}): Promise<
       setAccessToken(null);
     }
   }
-  throw new ApiError(response.statusText || 'request failed', response.status);
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    body = undefined;
+  }
+  const detail = errorMessageFromBody(body);
+  throw new ApiError((detail ?? response.statusText) || 'request failed', response.status, body);
 }
 
 export function fetchCursorPage<T>(

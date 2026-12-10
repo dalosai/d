@@ -1,38 +1,128 @@
-import { SETTING_GROUPS, SERVER_SETTINGS } from '@cryptoarm/contracts';
+import {
+  maskSecret,
+  SETTING_GROUPS,
+  SERVER_SETTINGS,
+  type SettingDefinition,
+} from '@cryptoarm/contracts';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApiError } from '../api/client';
+import { settingsApi } from '../api/settingsApi';
+import type { SettingSnapshotItem, SettingsSnapshot } from '../api/settings-types';
+import { useAuth } from '../auth/AuthProvider';
+import { SettingCard } from '../components/SettingCard';
+
+function itemMap(snapshot: SettingsSnapshot | null): Map<string, SettingSnapshotItem> {
+  return new Map((snapshot?.items ?? []).map((item) => [item.key, item]));
+}
+
+function fallbackItem(definition: SettingDefinition): SettingSnapshotItem {
+  const raw = definition.defaultValue ?? '';
+  return {
+    key: definition.key,
+    secret: definition.secret,
+    value: definition.secret ? maskSecret(raw) : raw,
+  };
+}
 
 export function SettingsPage() {
-  const { t, i18n } = useTranslation();
-  const lang = i18n.language.startsWith('en') ? 'en' : 'ru';
+  const { t } = useTranslation();
+  const { user, token } = useAuth();
+  const [snapshot, setSnapshot] = useState<SettingsSnapshot | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const data = await settingsApi.list({ token, signal });
+        if (!signal.aborted) {
+          setSnapshot(data);
+        }
+      } catch (err) {
+        if (!signal.aborted) {
+          setError(
+            err instanceof ApiError && err.status === 403
+              ? t('settings.forbidden')
+              : t('settings.loadFailed'),
+          );
+        }
+      } finally {
+        if (!signal.aborted) {
+          setLoading(false);
+        }
+      }
+    },
+    [t, token],
+  );
+
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [user, load]);
+
+  const values = useMemo(() => itemMap(snapshot), [snapshot]);
+
+  if (!user) {
+    return <p role="status">{t('list.loading')}</p>;
+  }
+
+  if (loading && !snapshot) {
+    return (
+      <section>
+        <h1>{t('settings.title')}</h1>
+        <p role="status">{t('list.loading')}</p>
+      </section>
+    );
+  }
+
+  if (error) {
+    return (
+      <section>
+        <h1>{t('settings.title')}</h1>
+        <p className="alert" role="alert">
+          {error}
+        </p>
+        <button type="button" onClick={() => void load(new AbortController().signal)}>
+          {t('list.retry')}
+        </button>
+      </section>
+    );
+  }
 
   return (
     <section>
       <h1>{t('settings.title')}</h1>
       <p className="muted">{t('settings.lead')}</p>
+      {snapshot ? (
+        <p className="hint">
+          {t('settings.revision')}: {snapshot.revision}
+        </p>
+      ) : null}
       {SETTING_GROUPS.map((group) => {
         const items = SERVER_SETTINGS.filter((item) => item.group === group);
         return (
           <section className="setting-group" key={group}>
             <h2>{t(`groups.${group}`)}</h2>
-            {items.map((item) => (
-              <article className="setting" key={item.key}>
-                <code>{item.key}</code>
-                <div className="badges">
-                  <span className="badge">{t(`apply.${item.apply}`)}</span>
-                  {item.secret ? <span className="badge">{t('settings.secret')}</span> : null}
-                  {!item.inExample ? (
-                    <span className="badge">{t('settings.notInExample')}</span>
-                  ) : null}
-                  {item.origin === 'example-only' ? (
-                    <span className="badge">{t('settings.exampleOnly')}</span>
-                  ) : null}
-                </div>
-                <p className="hint">{item.description[lang]}</p>
-                <p className="hint">
-                  {t('settings.default')}: {item.defaultValue || t('settings.unset')}
-                </p>
-              </article>
-            ))}
+            {items.map((definition) => {
+              const item = values.get(definition.key) ?? fallbackItem(definition);
+              return (
+                <SettingCard
+                  key={definition.key}
+                  definition={definition}
+                  item={item}
+                  role={user.role}
+                  token={token}
+                  onSnapshot={setSnapshot}
+                />
+              );
+            })}
           </section>
         );
       })}
