@@ -1,34 +1,47 @@
-import { useCallback } from 'react';
-import type { ManagedCertificate } from '@cryptoarm/contracts';
+import type { StoredCertificate } from '@cryptoarm/contracts';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchCursorPage } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
+import { CertificateCard } from '../components/CertificateCard';
+import { CertificateImportForm } from '../components/CertificateImportForm';
 import { InfiniteList } from '../components/InfiniteList';
 
 export function CertificatesPage() {
   const { t } = useTranslation();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  const [listKey, setListKey] = useState(0);
+
   const fetchPage = useCallback(
     (args: { cursor: string | null; limit: number; q: string; signal: AbortSignal }) =>
-      fetchCursorPage<ManagedCertificate>('/api/certificates', { ...args, token }),
+      fetchCursorPage<StoredCertificate>('/api/certificates', { ...args, token }),
     [token],
   );
+
+  const refreshList = useCallback(() => {
+    setListKey((value) => value + 1);
+  }, []);
+
+  if (!user) {
+    return <p role="status">{t('list.loading')}</p>;
+  }
 
   return (
     <section>
       <h1>{t('certificates.title')}</h1>
       <p className="muted">{t('certificates.lead')}</p>
+      <CertificateImportForm role={user.role} token={token} onImported={refreshList} />
       <InfiniteList
+        key={listKey}
         fetchPage={fetchPage}
-        getItemKey={(item) => item.thumbprintSha1 || item.serial}
+        getItemKey={(item) => `${item.store}:${item.thumbprintSha1}`}
         renderItem={(item) => (
-          <article className="resource">
-            <strong>{item.subject}</strong>
-            <span className="hint">
-              {item.store} · {item.serial}
-            </span>
-            <span className="hint">{item.notAfter}</span>
-          </article>
+          <CertificateCard
+            certificate={item}
+            role={user.role}
+            token={token}
+            onChanged={refreshList}
+          />
         )}
         labels={{
           search: t('certificates.search'),
