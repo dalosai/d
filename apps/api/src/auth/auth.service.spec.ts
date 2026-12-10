@@ -178,6 +178,14 @@ describe('AuthService', () => {
     expect(stored?.passwordHash).not.toContain('ChangeMe123!');
     await expect(argon2.verify(stored!.passwordHash, 'ChangeMe123!')).resolves.toBe(true);
     expect(tokens.get(hashRefreshToken(result.refreshToken))?.userId).toBe(stored?.id);
+    expect(events).toEqual([
+      expect.objectContaining({
+        action: 'auth.login',
+        actorEmail: 'admin@example.com',
+        objectId: stored?.id,
+      }),
+    ]);
+    expect(JSON.stringify(events)).not.toContain('ChangeMe123!');
   });
 
   it('rejects an unknown user and a wrong password', async () => {
@@ -187,7 +195,18 @@ describe('AuthService', () => {
     await expect(service.login('admin@example.com', 'wrong-password')).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
-    expect(events).toEqual([]);
+    expect(events).toEqual([
+      expect.objectContaining({
+        action: 'auth.login.failed',
+        actorEmail: 'missing@example.com',
+      }),
+      expect.objectContaining({
+        action: 'auth.login.failed',
+        actorEmail: 'admin@example.com',
+      }),
+    ]);
+    expect(JSON.stringify(events)).not.toContain('ChangeMe123!');
+    expect(JSON.stringify(events)).not.toContain('wrong-password');
   });
 
   it('rotates a refresh token and rejects reuse of the previous one', async () => {
@@ -227,8 +246,15 @@ describe('AuthService', () => {
 
   it('logout revokes the presented refresh token', async () => {
     const session = await service.login('admin@example.com', 'ChangeMe123!');
+    events.length = 0;
     await service.logout(session.refreshToken);
     expect(tokens.get(hashRefreshToken(session.refreshToken))?.revokedAt).toBeInstanceOf(Date);
+    expect(events).toEqual([
+      expect.objectContaining({
+        action: 'auth.logout',
+        actorEmail: 'admin@example.com',
+      }),
+    ]);
     await expect(service.refresh(session.refreshToken)).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
@@ -242,9 +268,10 @@ describe('AuthService', () => {
     await expect(
       service.changePassword(user!.id, 'wrong-password', 'NewPassword9!'),
     ).rejects.toBeInstanceOf(UnauthorizedException);
-    expect(events).toEqual([]);
+    expect(events.filter((event) => event.action === 'auth.password_changed')).toEqual([]);
     expect(tokens.get(hashRefreshToken(session.refreshToken))?.revokedAt).toBeNull();
 
+    events.length = 0;
     await service.changePassword(user!.id, 'ChangeMe123!', 'NewPassword9!');
     expect(events).toEqual([
       {

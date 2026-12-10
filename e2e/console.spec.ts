@@ -23,7 +23,7 @@ test('signs in and walks certificates, settings and the journal', async ({ page 
 
   await page.getByRole('link', { name: 'Журнал' }).click();
   await expect(page.getByRole('searchbox', { name: 'Фильтр' })).toBeVisible();
-  await expect(page.getByText('Событий пока нет')).toBeVisible();
+  await expect(page.getByText('auth.login').first()).toBeVisible();
   await expect(page.getByRole('button', { name: /следующ|next page|страница \d/i })).toHaveCount(0);
 
   await page.getByRole('link', { name: 'Пользователи' }).click();

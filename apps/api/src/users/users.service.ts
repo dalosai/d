@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -14,6 +15,7 @@ import {
   type Role,
   type UpdateConsoleUser,
 } from '@cryptoarm/contracts';
+import { AUDIT_RECORDER, type AuditRecorder } from '../audit/audit-recorder';
 import { RefreshToken } from '../database/models/refresh-token.model';
 import { User } from '../database/models/user.model';
 
@@ -23,6 +25,7 @@ export class UsersService {
     @InjectModel(User) private readonly users: typeof User,
     @InjectModel(RefreshToken) private readonly refreshTokens: typeof RefreshToken,
     @InjectConnection() private readonly sequelize: Sequelize,
+    @Inject(AUDIT_RECORDER) private readonly audit: AuditRecorder,
   ) {}
 
   async list(rawLimit: unknown, rawCursor: unknown): Promise<CursorPage<ConsoleUser>> {
@@ -41,7 +44,11 @@ export class UsersService {
     };
   }
 
-  async update(id: string, patch: UpdateConsoleUser): Promise<ConsoleUser> {
+  async update(
+    id: string,
+    patch: UpdateConsoleUser,
+    actor?: { actorUserId: string; actorEmail: string },
+  ): Promise<ConsoleUser> {
     return this.sequelize.transaction(async (transaction) => {
       const user = await this.users.findByPk(id, {
         transaction,
@@ -50,6 +57,8 @@ export class UsersService {
       if (!user) {
         throw new NotFoundException();
       }
+      const previousRole = user.role;
+      const wasDisabled = user.disabledAt !== null;
       const nextRole = patch.role ?? user.role;
       const nextDisabled = patch.disabled ?? user.disabledAt !== null;
       if (leavesLastAdmin(user, nextRole, nextDisabled)) {
@@ -70,7 +79,25 @@ export class UsersService {
           { where: { userId: user.id, revokedAt: null }, transaction },
         );
       }
-      return toConsoleUser(user);
+      const updated = toConsoleUser(user);
+      if (actor && (nextRole !== previousRole || nextDisabled !== wasDisabled)) {
+        await this.audit.record(
+          {
+            action: 'user.update',
+            actorUserId: actor.actorUserId,
+            actorEmail: actor.actorEmail,
+            objectType: 'user',
+            objectId: user.id,
+            metadata: {
+              email: user.email,
+              role: nextRole,
+              disabled: nextDisabled,
+            },
+          },
+          { transaction },
+        );
+      }
+      return updated;
     });
   }
 }

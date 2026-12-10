@@ -33,10 +33,13 @@ describe('UsersService', () => {
       work({ LOCK: { UPDATE: 'UPDATE' } }),
   };
 
+  const audit = { record: jest.fn(async () => undefined) };
+
   const service = new UsersService(
     users as unknown as typeof User,
     { update: jest.fn(async () => [0]) } as unknown as typeof RefreshToken,
     sequelize as unknown as Sequelize,
+    audit,
   );
 
   beforeEach(() => {
