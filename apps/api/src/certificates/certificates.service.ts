@@ -1,20 +1,39 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/sequelize';
-import { Op } from 'sequelize';
 import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/sequelize';
+import { Op, type Transaction } from 'sequelize';
+import { Sequelize } from 'sequelize-typescript';
+import {
+  CERT_STORES,
   clampPageLimit,
   type CertStore,
   type CursorPage,
   type ManagedCertificate,
+  type ServerManagement,
 } from '@cryptoarm/contracts';
+import { AUDIT_RECORDER, type AuditRecorder } from '../audit/audit-recorder';
 import { CertificateMetadata } from '../database/models/certificate-metadata.model';
 import { managedCertificateSchema } from '../server-management/managed-certificate.schema';
+import { SERVER_MANAGEMENT } from '../server-management/server-management.tokens';
+
+export interface CertificateActor {
+  actorUserId: string;
+  actorEmail: string;
+}
 
 @Injectable()
 export class CertificatesService {
   constructor(
     @InjectModel(CertificateMetadata)
     private readonly certificates: typeof CertificateMetadata,
+    @Inject(SERVER_MANAGEMENT) private readonly server: ServerManagement,
+    @Inject(AUDIT_RECORDER) private readonly audit: AuditRecorder,
+    @InjectConnection() private readonly sequelize: Sequelize,
   ) {}
 
   async upsertFromManaged(input: ManagedCertificate): Promise<ManagedCertificate> {
@@ -26,6 +45,14 @@ export class CertificatesService {
     const [row] = await this.certificates.upsert(payload, {
       conflictFields: ['store', 'thumbprint_sha1'],
     });
+    return toManaged(row);
+  }
+
+  async get(store: CertStore, thumbprintSha1: string): Promise<ManagedCertificate> {
+    const row = await this.findStored(store, thumbprintSha1);
+    if (!row) {
+      throw new NotFoundException('Certificate not found');
+    }
     return toManaged(row);
   }
 
@@ -58,6 +85,188 @@ export class CertificatesService {
       nextCursor: rows.length > limit && last ? encodeCursor(last.id) : null,
     };
   }
+
+  async importCertificate(
+    actor: CertificateActor,
+    input: { store: CertStore; derBase64: string; password?: string },
+  ): Promise<ManagedCertificate> {
+    let managed: ManagedCertificate | undefined;
+    let serverError: unknown;
+    try {
+      managed = await this.server.importCertificate(input);
+    } catch (error) {
+      serverError = error;
+    }
+
+    try {
+      await this.sequelize.transaction(async (transaction) => {
+        if (managed) {
+          await this.persistManaged(managed, transaction);
+          await this.audit.record(importAuditEvent('certificate.import', actor, managed), {
+            transaction,
+          });
+          return;
+        }
+        await this.audit.record(
+          {
+            action: 'certificate.import.failed',
+            actorUserId: actor.actorUserId,
+            actorEmail: actor.actorEmail,
+            objectType: 'certificate',
+            metadata: {
+              store: input.store,
+              reason: importFailureReason(serverError),
+            },
+          },
+          { transaction },
+        );
+      });
+    } catch {
+      throw new InternalServerErrorException('Could not record certificate import in the journal');
+    }
+
+    if (!managed) {
+      throw serverError ?? new InternalServerErrorException('Certificate import failed');
+    }
+    return managed;
+  }
+
+  async exportCertificate(
+    store: CertStore,
+    thumbprintSha1: string,
+  ): Promise<{ derBase64: string }> {
+    const thumb = normalizeThumbprint(thumbprintSha1);
+    const row = await this.findStored(store, thumb);
+    if (!row) {
+      throw new NotFoundException('Certificate not found');
+    }
+    return this.server.exportCertificate(store, thumb);
+  }
+
+  async deleteCertificate(
+    actor: CertificateActor,
+    store: CertStore,
+    thumbprintSha1: string,
+  ): Promise<void> {
+    const thumb = normalizeThumbprint(thumbprintSha1);
+    const row = await this.findStored(store, thumb);
+    if (!row) {
+      throw new NotFoundException('Certificate not found');
+    }
+    await this.server.deleteCertificate(store, thumb);
+    await this.sequelize.transaction(async (transaction) => {
+      await row.destroy({ transaction });
+      await this.audit.record(
+        {
+          action: 'certificate.delete',
+          actorUserId: actor.actorUserId,
+          actorEmail: actor.actorEmail,
+          objectType: 'certificate',
+          objectId: `${store}:${thumb}`,
+          metadata: certificateMetadata(row),
+        },
+        { transaction },
+      );
+    });
+  }
+
+  async revokeCertificate(
+    actor: CertificateActor,
+    store: CertStore,
+    thumbprintSha1: string,
+  ): Promise<void> {
+    const thumb = normalizeThumbprint(thumbprintSha1);
+    const row = await this.findStored(store, thumb);
+    if (!row) {
+      throw new NotFoundException('Certificate not found');
+    }
+    if (row.revokedAt) {
+      return;
+    }
+    await this.server.deleteCertificate(store, thumb);
+    await this.sequelize.transaction(async (transaction) => {
+      row.revokedAt = new Date();
+      await row.save({ transaction });
+      await this.audit.record(
+        {
+          action: 'certificate.revoke',
+          actorUserId: actor.actorUserId,
+          actorEmail: actor.actorEmail,
+          objectType: 'certificate',
+          objectId: `${store}:${thumb}`,
+          metadata: certificateMetadata(row),
+        },
+        { transaction },
+      );
+    });
+  }
+
+  private async persistManaged(
+    managed: ManagedCertificate,
+    transaction: Transaction,
+  ): Promise<void> {
+    const payload = fromManaged(managed);
+    await this.certificates.upsert(payload, {
+      conflictFields: ['store', 'thumbprint_sha1'],
+      transaction,
+    });
+  }
+
+  private async findStored(
+    store: CertStore,
+    thumbprintSha1: string,
+  ): Promise<CertificateMetadata | null> {
+    return this.certificates.findOne({
+      where: { store, thumbprintSha1: normalizeThumbprint(thumbprintSha1) },
+    });
+  }
+}
+
+function importAuditEvent(
+  action: 'certificate.import',
+  actor: CertificateActor,
+  managed: ManagedCertificate,
+): {
+  action: string;
+  actorUserId: string;
+  actorEmail: string;
+  objectType: string;
+  objectId: string;
+  metadata: Record<string, unknown>;
+} {
+  return {
+    action,
+    actorUserId: actor.actorUserId,
+    actorEmail: actor.actorEmail,
+    objectType: 'certificate',
+    objectId: `${managed.store}:${managed.thumbprintSha1}`,
+    metadata: {
+      store: managed.store,
+      subject: managed.subject,
+      serial: managed.serial,
+      thumbprintSha1: managed.thumbprintSha1,
+    },
+  };
+}
+
+function certificateMetadata(row: CertificateMetadata): Record<string, unknown> {
+  return {
+    store: row.store,
+    subject: row.subject,
+    serial: row.serial,
+    thumbprintSha1: row.thumbprintSha1,
+  };
+}
+
+function importFailureReason(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return 'import_failed';
+}
+
+function normalizeThumbprint(thumbprintSha1: string): string {
+  return thumbprintSha1.toLowerCase();
 }
 
 function fromManaged(
@@ -137,6 +346,13 @@ function normalizeSearch(raw: unknown): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+export function parseStoreParam(raw: string): CertStore {
+  if (!CERT_STORES.includes(raw as CertStore)) {
+    throw new BadRequestException('Invalid certificate store');
+  }
+  return raw as CertStore;
+}
+
 function parseStore(raw: unknown): CertStore | null {
   if (raw === undefined || raw === null || raw === '') {
     return null;
@@ -145,6 +361,14 @@ function parseStore(raw: unknown): CertStore | null {
     throw new BadRequestException('Invalid certificate store');
   }
   return raw;
+}
+
+export function parseThumbprintParam(raw: string): string {
+  const thumb = raw.toLowerCase();
+  if (!/^[0-9a-f]+$/.test(thumb)) {
+    throw new BadRequestException('Invalid thumbprint');
+  }
+  return thumb;
 }
 
 function encodeCursor(id: string): string {

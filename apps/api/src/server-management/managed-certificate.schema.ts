@@ -15,8 +15,8 @@ export const managedCertificateSchema = z.object({
     .min(1)
     .regex(/^[0-9a-f]+$/i),
   signatureAlgorithmOid: z.string().min(1),
-  notBefore: z.string().datetime(),
-  notAfter: z.string().datetime(),
+  notBefore: z.string().datetime({ offset: true }),
+  notAfter: z.string().datetime({ offset: true }),
   keyUsage: z.array(z.string()),
   hasPrivateKey: z.boolean(),
 });

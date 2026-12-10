@@ -1,8 +1,11 @@
-import { getModelToken } from '@nestjs/sequelize';
+import { BadGatewayException } from '@nestjs/common';
+import { getConnectionToken, getModelToken } from '@nestjs/sequelize';
 import { Op } from 'sequelize';
 import { Test } from '@nestjs/testing';
 import type { ManagedCertificate } from '@cryptoarm/contracts';
+import { AUDIT_RECORDER } from '../audit/audit-recorder';
 import { CertificateMetadata } from '../database/models/certificate-metadata.model';
+import { SERVER_MANAGEMENT } from '../server-management/server-management.tokens';
 import { CertificatesService, escapeLikePattern } from './certificates.service';
 
 const sample: ManagedCertificate = {
@@ -23,17 +26,48 @@ describe('CertificatesService', () => {
   let service: CertificatesService;
   const upsert = jest.fn();
   const findAll = jest.fn();
+  const findOne = jest.fn();
+  const destroy = jest.fn();
+  const save = jest.fn();
+  const importCertificate = jest.fn();
+  const exportCertificate = jest.fn();
+  const deleteCertificate = jest.fn();
+  const record = jest.fn();
+  const transaction = jest.fn();
+
+  const actor = { actorUserId: 'user-1', actorEmail: 'op@example.com' };
 
   beforeEach(async () => {
     upsert.mockReset();
     findAll.mockReset();
+    findOne.mockReset();
+    destroy.mockReset();
+    save.mockReset();
+    importCertificate.mockReset();
+    exportCertificate.mockReset();
+    deleteCertificate.mockReset();
+    record.mockReset();
+    transaction.mockReset();
+    transaction.mockImplementation(async (callback: (t: object) => Promise<void>) => callback({}));
 
     const moduleRef = await Test.createTestingModule({
       providers: [
         CertificatesService,
         {
           provide: getModelToken(CertificateMetadata),
-          useValue: { upsert, findAll },
+          useValue: { upsert, findAll, findOne },
+        },
+        {
+          provide: SERVER_MANAGEMENT,
+          useValue: { importCertificate, exportCertificate, deleteCertificate },
+        },
+        {
+          provide: AUDIT_RECORDER,
+          useValue: { record },
+        },
+        {
+          provide: getConnectionToken(),
+          useValue: { transaction },
         },
       ],
     }).compile();
@@ -102,5 +136,36 @@ describe('CertificatesService', () => {
       [Op.or]: Array<{ subject: { [Op.iLike]: string } }>;
     };
     expect(where[Op.or][0].subject[Op.iLike]).toBe('%50\\%\\_off%');
+  });
+
+  it('records journal and metadata after a successful import', async () => {
+    importCertificate.mockResolvedValue({
+      ...sample,
+      thumbprintSha1: 'aa11',
+      thumbprintSha256: 'bb22',
+    });
+    upsert.mockResolvedValue([]);
+
+    const result = await service.importCertificate(actor, { store: 'MY', derBase64: 'AQID' });
+
+    expect(result.thumbprintSha1).toBe('aa11');
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'certificate.import' }),
+      expect.any(Object),
+    );
+  });
+
+  it('writes a failed import journal row and rethrows upstream errors', async () => {
+    importCertificate.mockRejectedValue(new BadGatewayException('upstream'));
+
+    await expect(
+      service.importCertificate(actor, { store: 'ROOT', derBase64: 'AQID' }),
+    ).rejects.toThrow(BadGatewayException);
+
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'certificate.import.failed' }),
+      expect.any(Object),
+    );
+    expect(upsert).not.toHaveBeenCalled();
   });
 });
