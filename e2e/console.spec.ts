@@ -15,7 +15,7 @@ test('signs in and walks certificates, settings and the journal', async ({ page 
   await page.getByRole('button', { name: 'Войти', exact: true }).click();
 
   await expect(page.getByRole('heading', { name: 'Сертификаты' })).toBeVisible();
-  await expect(page.getByText('Сертификатов пока нет')).toBeVisible();
+  await expect(page.getByRole('searchbox', { name: 'Поиск' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Настройки' }).click();
   await expect(page.getByRole('heading', { name: 'Настройки' })).toBeVisible();

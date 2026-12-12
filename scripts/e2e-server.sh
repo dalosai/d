@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+export NODE_ENV="${NODE_ENV:-test}"
 export DATABASE_URL="${DATABASE_URL:-postgresql://cryptoarm:cryptoarm@127.0.0.1:5432/cryptoarm_test}"
 export JWT_SECRET="${JWT_SECRET:-ci-test-jwt-secret-32chars-minimum}"
 export ADMIN_EMAIL="${ADMIN_EMAIL:-admin@example.com}"

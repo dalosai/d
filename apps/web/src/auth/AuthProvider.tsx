@@ -30,7 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setUser(me);
           }
         })
-      : authApi.refresh(controller.signal).then((session) => {
+      : authApi.refresh().then((session) => {
           if (controller.signal.aborted) {
             return;
           }
