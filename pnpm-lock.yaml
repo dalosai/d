@@ -161,7 +161,7 @@ importers:
         specifier: ^25.0.1
         version: 25.0.1
       msw:
-        specifier: ^2.10.4
+        specifier: 2.10.4
         version: 2.10.4(@types/node@22.20.7)(typescript@5.9.3)
       typescript:
         specifier: ^5.7.2
