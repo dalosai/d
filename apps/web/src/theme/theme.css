@@ -366,6 +366,29 @@ select {
 .cert-card {
   gap: 8px;
 }
+.user-row {
+  gap: 10px;
+}
+.user-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+.user-self {
+  font-weight: normal;
+}
+.user-actions {
+  margin-top: 4px;
+}
+.user-role-label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.88rem;
+}
+.user-role-label select {
+  min-width: 10rem;
+}
 .cert-summary {
   display: grid;
   gap: 4px;

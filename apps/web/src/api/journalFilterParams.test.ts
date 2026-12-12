@@ -13,6 +13,10 @@ describe('journalFilterDatetimeToUtcIso', () => {
     expect(iso).toBe(new Date('2026-06-15T12:30').toISOString());
     expect(iso).toMatch(/Z$/);
   });
+
+  it('returns undefined for an invalid datetime', () => {
+    expect(journalFilterDatetimeToUtcIso('not-a-date')).toBeUndefined();
+  });
 });
 
 describe('journalFilterParams', () => {

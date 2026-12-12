@@ -74,4 +74,31 @@ describe('CertificateCard', () => {
     expect(url).toContain('/api/certificates/MY/sha1/revoke');
     vi.unstubAllGlobals();
   });
+
+  it('asks for confirmation before delete for an administrator', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ ok: true }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <I18nextProvider i18n={i18n}>
+        <CertificateCard certificate={baseCert} role="ADMIN" token="token" onChanged={() => {}} />
+      </I18nextProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Подробнее' }));
+    await user.click(screen.getByRole('button', { name: 'Удалить' }));
+    const panel = screen.getByRole('group');
+    expect(within(panel).getByText(/Удалить сертификат/)).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await user.click(within(panel).getByRole('button', { name: 'Удалить' }));
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalled();
+    });
+    vi.unstubAllGlobals();
+  });
 });

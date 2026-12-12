@@ -69,6 +69,8 @@
     "hideDetails": "Hide details",
     "export": "Export",
     "delete": "Delete",
+    "deleteConfirm": "Delete certificate «{{subject}}»? This cannot be undone.",
+    "deleteConfirmYes": "Delete",
     "revoke": "Revoke",
     "revokeConfirm": "Revoke certificate «{{subject}}»? This cannot be undone from the console.",
     "revokeConfirmYes": "Revoke",
@@ -142,9 +144,19 @@
   },
   "users": {
     "title": "Users",
-    "lead": "Console accounts. Role changes and disabling arrive with the users API.",
-    "empty": "The user list is not connected yet",
-    "forbidden": "You do not have permission to view users"
+    "lead": "Console accounts for this installation. Assign a role or disable access.",
+    "empty": "No users yet",
+    "forbidden": "You do not have permission to view users",
+    "search": "Search",
+    "role": "Role",
+    "statusActive": "Active",
+    "statusDisabled": "Disabled",
+    "disable": "Disable",
+    "enable": "Enable",
+    "disableConfirm": "Disable «{{email}}»? They will not be able to sign in.",
+    "disableConfirmYes": "Disable",
+    "actionFailed": "The action failed",
+    "self": "you"
   },
   "roles": {
     "ADMIN": "Administrator",
