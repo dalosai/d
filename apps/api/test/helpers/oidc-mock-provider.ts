@@ -86,6 +86,7 @@ export class OidcMockProvider {
     delete process.env.OIDC_ISSUER;
     delete process.env.OIDC_ADMIN_VALUES;
     delete process.env.OIDC_OPERATOR_VALUES;
+    delete process.env.OIDC_DEFAULT_ROLE;
     delete process.env.OIDC_AUTO_CREATE;
   }
 

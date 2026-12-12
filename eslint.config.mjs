@@ -39,6 +39,9 @@ export default tseslint.config(
         process: 'readonly',
       },
     },
+  },
+  {
+    files: ['apps/api/scripts/seed-e2e-operator.cjs'],
     rules: {
       '@typescript-eslint/no-require-imports': 'off',
     },

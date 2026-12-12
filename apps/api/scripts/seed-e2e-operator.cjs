@@ -8,18 +8,20 @@ const email = (process.env.E2E_OPERATOR_EMAIL ?? 'operator@example.com').toLower
 const password = process.env.E2E_OPERATOR_PASSWORD ?? 'Operator123!';
 
 async function main() {
+  const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
   const client = new pg.Client({ connectionString: databaseUrl });
   await client.connect();
   try {
-    const existing = await client.query('SELECT id FROM users WHERE email = $1', [email]);
-    if (existing.rowCount === 0) {
-      const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
-      await client.query(
-        `INSERT INTO users (id, email, password_hash, role, created_at, updated_at)
-         VALUES ($1, $2, $3, 'OPERATOR', NOW(), NOW())`,
-        [randomUUID(), email, passwordHash],
-      );
-    }
+    await client.query(
+      `INSERT INTO users (id, email, password_hash, role, created_at, updated_at, disabled_at)
+       VALUES ($1, $2, $3, 'OPERATOR', NOW(), NOW(), NULL)
+       ON CONFLICT (email) DO UPDATE SET
+         password_hash = EXCLUDED.password_hash,
+         role = 'OPERATOR',
+         disabled_at = NULL,
+         updated_at = NOW()`,
+      [randomUUID(), email, passwordHash],
+    );
   } finally {
     await client.end();
   }

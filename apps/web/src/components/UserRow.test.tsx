@@ -54,6 +54,7 @@ describe('UserRow', () => {
       status: 409,
       statusText: 'Conflict',
       json: async () => ({
+        code: 'last_active_administrator',
         message: 'The last active administrator cannot be changed',
       }),
     }));
