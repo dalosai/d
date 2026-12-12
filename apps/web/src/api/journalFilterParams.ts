@@ -6,7 +6,11 @@ export function journalFilterDatetimeToUtcIso(value: string | undefined): string
   if (!trimmed) {
     return undefined;
   }
-  return new Date(trimmed).toISOString();
+  const date = new Date(trimmed);
+  if (Number.isNaN(date.getTime())) {
+    return undefined;
+  }
+  return date.toISOString();
 }
 
 export function journalFilterParams(

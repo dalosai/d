@@ -1,15 +1,32 @@
 import { hasPermission } from '@cryptoarm/contracts';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { usersApi } from '../api/usersApi';
 import { useAuth } from '../auth/AuthProvider';
+import { InfiniteList } from '../components/InfiniteList';
+import { UserRow } from '../components/UserRow';
 
 export function UsersPage() {
   const { t } = useTranslation();
-  const { user } = useAuth();
+  const { token, user } = useAuth();
+  const [listKey, setListKey] = useState(0);
+
   const allowed = user ? hasPermission(user.role, 'users.manage') : false;
+
+  const fetchPage = useCallback(
+    (args: { cursor: string | null; limit: number; q: string; signal: AbortSignal }) =>
+      usersApi.list({ cursor: args.cursor, limit: args.limit, token, signal: args.signal }),
+    [token],
+  );
+
+  const refreshList = useCallback(() => {
+    setListKey((value) => value + 1);
+  }, []);
 
   if (!user) {
     return <p role="status">{t('list.loading')}</p>;
   }
+
   if (!allowed) {
     return (
       <p className="alert" role="alert">
@@ -22,7 +39,23 @@ export function UsersPage() {
     <section>
       <h1>{t('users.title')}</h1>
       <p className="muted">{t('users.lead')}</p>
-      <p>{t('users.empty')}</p>
+      <InfiniteList
+        key={listKey}
+        fetchPage={fetchPage}
+        filterKey="users"
+        filterBar={<></>}
+        getItemKey={(item) => item.id}
+        renderItem={(item) => (
+          <UserRow user={item} currentUserId={user.id} token={token} onChanged={refreshList} />
+        )}
+        labels={{
+          search: t('users.search'),
+          empty: t('users.empty'),
+          error: t('list.error'),
+          loading: t('list.loading'),
+          retry: t('list.retry'),
+        }}
+      />
     </section>
   );
 }

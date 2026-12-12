@@ -34,6 +34,7 @@ export function CertificateCard({ certificate, role, token, onChanged }: Certifi
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [revokeConfirm, setRevokeConfirm] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
 
   const canExport = hasPermission(role, 'certificates.export');
   const canDelete = hasPermission(role, 'certificates.delete');
@@ -45,6 +46,7 @@ export function CertificateCard({ certificate, role, token, onChanged }: Certifi
     try {
       await action();
       setRevokeConfirm(false);
+      setDeleteConfirm(false);
       onChanged();
     } catch (caught) {
       if (caught instanceof ApiError) {
@@ -146,9 +148,27 @@ export function CertificateCard({ certificate, role, token, onChanged }: Certifi
               </button>
             ) : null}
             {canDelete ? (
-              <button type="button" onClick={() => void deleteCert()} disabled={busy}>
-                {t('certificates.delete')}
-              </button>
+              deleteConfirm ? (
+                <div
+                  className="cert-confirm"
+                  role="group"
+                  aria-labelledby={`${cardId}-delete-prompt`}
+                >
+                  <p id={`${cardId}-delete-prompt`} className="hint">
+                    {t('certificates.deleteConfirm', { subject: certificate.subject })}
+                  </p>
+                  <button type="button" onClick={() => void deleteCert()} disabled={busy}>
+                    {t('certificates.deleteConfirmYes')}
+                  </button>
+                  <button type="button" onClick={() => setDeleteConfirm(false)} disabled={busy}>
+                    {t('certificates.cancel')}
+                  </button>
+                </div>
+              ) : (
+                <button type="button" onClick={() => setDeleteConfirm(true)} disabled={busy}>
+                  {t('certificates.delete')}
+                </button>
+              )
             ) : null}
             {canRevoke ? (
               revokeConfirm ? (
