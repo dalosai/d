@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError, authApi } from '../api/client';
+import { withAppBase } from '../api/withAppBase';
 import { useAuth } from '../auth/AuthProvider';
 import { DemoBadge } from '../components/DemoBadge';
 import { DEMO_PASSWORD, DEMO_USERS } from '../demo/constants';
@@ -116,7 +117,7 @@ export function LoginPage() {
         ) : null}
         <p className="hint">
           {oidcEnabled ? (
-            <a className="oidc-link" href="/api/auth/oidc/start">
+            <a className="oidc-link" href={withAppBase('/api/auth/oidc/start')}>
               {t('login.oidc')}
             </a>
           ) : (

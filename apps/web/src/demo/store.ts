@@ -20,6 +20,7 @@ import type {
   SettingsSnapshot,
 } from '../api/settings-types';
 import { DEMO_PASSWORD, DEMO_USERS, demoAccessToken, parseDemoAccessToken } from './constants';
+import { readDemoSessionUserId, writeDemoSessionUserId } from './demoSession';
 import { bytesFromBase64, sha1Hex, sha256Hex, sha256HexFromString } from './crypto';
 
 type SettingValueRow = { value: string };
@@ -168,8 +169,6 @@ export class DemoStore {
     { ...DEMO_USERS.admin, disabled: false },
     { ...DEMO_USERS.operator, disabled: false },
   ];
-  private activeSessionUserId: string | null = null;
-
   providers() {
     return { local: true as const, oidc: false };
   }
@@ -182,7 +181,7 @@ export class DemoStore {
     if (!user) {
       return { ok: false as const, status: 401 };
     }
-    this.activeSessionUserId = user.id;
+    writeDemoSessionUserId(user.id);
     return {
       ok: true as const,
       body: {
@@ -194,13 +193,14 @@ export class DemoStore {
   }
 
   refresh() {
-    if (!this.activeSessionUserId) {
+    const userId = readDemoSessionUserId();
+    if (!userId) {
       return { ok: false as const, status: 401 };
     }
     return {
       ok: true as const,
       body: {
-        accessToken: demoAccessToken(this.activeSessionUserId),
+        accessToken: demoAccessToken(userId),
         tokenType: 'Bearer' as const,
         expiresIn: 3600,
       },
@@ -208,7 +208,7 @@ export class DemoStore {
   }
 
   logout() {
-    this.activeSessionUserId = null;
+    writeDemoSessionUserId(null);
   }
 
   resolveAuthUser(authorization: string | null): AuthUser | null {
