@@ -40,23 +40,24 @@ type ApiSendInit = {
 let refreshInFlight: Promise<LoginResponse> | null = null;
 
 async function refreshSession(signal?: AbortSignal): Promise<LoginResponse> {
-  if (!refreshInFlight) {
-    refreshInFlight = (async () => {
-      const response = await fetch('/api/auth/refresh', {
-        method: 'POST',
-        credentials: 'include',
-        signal,
-      });
-      if (!response.ok) {
-        throw new ApiError(response.statusText || 'refresh failed', response.status);
-      }
-      const session = (await response.json()) as LoginResponse;
-      setAccessToken(session.accessToken);
-      return session;
-    })().finally(() => {
-      refreshInFlight = null;
-    });
+  if (refreshInFlight) {
+    return refreshInFlight;
   }
+  refreshInFlight = (async () => {
+    const response = await fetch('/api/auth/refresh', {
+      method: 'POST',
+      credentials: 'include',
+      signal,
+    });
+    if (!response.ok) {
+      throw new ApiError(response.statusText || 'refresh failed', response.status);
+    }
+    const session = (await response.json()) as LoginResponse;
+    setAccessToken(session.accessToken);
+    return session;
+  })().finally(() => {
+    refreshInFlight = null;
+  });
   return refreshInFlight;
 }
 
