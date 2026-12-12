@@ -71,6 +71,16 @@ docker compose -f docker-compose.yml -f docker-compose.server.yml up -d --build
 
 Чужой тег образа: `CRYPTOARM_SERVER_IMAGE=registry.example/cryptoarm.server:1.5.1`.
 
+## Демо интерфейса (GitHub Pages)
+
+Публичная демо-версия веб-консоли работает полностью в браузере: API подменяется [MSW](https://mswjs.io/), backend не нужен.
+
+- URL: <https://dalosai.github.io/d/>
+- Локально: `pnpm --filter @cryptoarm/web dev:demo`, затем откройте <http://localhost:5173/d/> (логин `admin@example.com` или `operator@example.com`, пароль `DemoPass123!`).
+- Сборка как на Pages: `pnpm --filter @cryptoarm/web build:demo`.
+
+Чтобы публикация работала, в настройках репозитория GitHub включите **Pages** с источником **GitHub Actions** (workflow `.github/workflows/pages.yml`).
+
 ## Проверки
 
 ```bash

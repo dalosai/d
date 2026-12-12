@@ -18,6 +18,13 @@
     "ru": "Русский",
     "en": "English"
   },
+  "demo": {
+    "badge": "Demo",
+    "badgeHint": "In-browser demo with mocked API data; nothing is saved on a server.",
+    "credentialsTitle": "Demo accounts (password for both):",
+    "credentialsAdmin": "Admin — {{email}} / {{password}}",
+    "credentialsOperator": "Operator — {{email}} / {{password}}"
+  },
   "login": {
     "title": "Sign in",
     "lead": "Local account or CryptoARM ID.",

@@ -518,3 +518,55 @@ select {
     padding: 20px 16px;
   }
 }
+
+.demo-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--chip);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.login-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.login-head h1 {
+  margin: 0;
+}
+
+.brand-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.demo-credentials {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px dashed var(--line);
+  background: var(--bg);
+  font-size: 0.9rem;
+}
+
+.demo-credentials-title {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+
+.demo-credentials ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--muted);
+}

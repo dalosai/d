@@ -18,6 +18,13 @@
     "ru": "Русский",
     "en": "English"
   },
+  "demo": {
+    "badge": "Демо",
+    "badgeHint": "Демонстрация в браузере с имитацией API; данные не сохраняются на сервере.",
+    "credentialsTitle": "Демо-учётные записи (общий пароль):",
+    "credentialsAdmin": "Администратор — {{email}} / {{password}}",
+    "credentialsOperator": "Оператор — {{email}} / {{password}}"
+  },
   "login": {
     "title": "Вход",
     "lead": "Локальная учётная запись или КриптоАРМ ID.",

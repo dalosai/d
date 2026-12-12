@@ -3,6 +3,9 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError, authApi } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
+import { DemoBadge } from '../components/DemoBadge';
+import { DEMO_PASSWORD, DEMO_USERS } from '../demo/constants';
+import { isDemoMode } from '../demo/isDemoMode';
 import { LocaleThemeControls } from '../layout/LocaleThemeControls';
 
 export function LoginPage() {
@@ -29,6 +32,10 @@ export function LoginPage() {
   }, [searchParams, t]);
 
   useEffect(() => {
+    if (isDemoMode()) {
+      setOidcEnabled(false);
+      return;
+    }
     void authApi
       .providers()
       .then((providers) => setOidcEnabled(providers.oidc))
@@ -55,7 +62,10 @@ export function LoginPage() {
     <div className="login-screen">
       <form className="card" onSubmit={onSubmit}>
         <LocaleThemeControls />
-        <h1>{t('login.title')}</h1>
+        <div className="login-head">
+          <h1>{t('login.title')}</h1>
+          <DemoBadge />
+        </div>
         <p className="muted">{t('login.lead')}</p>
         <label>
           {t('login.email')}
@@ -85,6 +95,25 @@ export function LoginPage() {
         <button className="primary" type="submit" disabled={pending}>
           {t('login.submit')}
         </button>
+        {isDemoMode() ? (
+          <div className="demo-credentials" data-testid="demo-credentials">
+            <p className="demo-credentials-title">{t('demo.credentialsTitle')}</p>
+            <ul>
+              <li>
+                {t('demo.credentialsAdmin', {
+                  email: DEMO_USERS.admin.email,
+                  password: DEMO_PASSWORD,
+                })}
+              </li>
+              <li>
+                {t('demo.credentialsOperator', {
+                  email: DEMO_USERS.operator.email,
+                  password: DEMO_PASSWORD,
+                })}
+              </li>
+            </ul>
+          </div>
+        ) : null}
         <p className="hint">
           {oidcEnabled ? (
             <a className="oidc-link" href="/api/auth/oidc/start">

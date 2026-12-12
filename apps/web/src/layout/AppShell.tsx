@@ -2,6 +2,7 @@ import { hasPermission } from '@cryptoarm/contracts';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/AuthProvider';
+import { DemoBadge } from '../components/DemoBadge';
 import { LocaleThemeControls } from './LocaleThemeControls';
 
 export function AppShell() {
@@ -13,7 +14,10 @@ export function AppShell() {
     <div className="shell">
       <aside className="side">
         <div className="side-head">
-          <div className="brand">{t('app.title')}</div>
+          <div className="brand-row">
+            <div className="brand">{t('app.title')}</div>
+            <DemoBadge />
+          </div>
           <div className="user-line">{user?.email ?? t('app.subtitle')}</div>
           {user ? <span className="badge">{t(`roles.${user.role}`)}</span> : null}
         </div>

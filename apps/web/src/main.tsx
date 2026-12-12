@@ -3,18 +3,36 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
 import { AuthProvider } from './auth/AuthProvider';
+import { isDemoMode } from './demo/isDemoMode';
 import { ThemeProvider } from './theme/ThemeProvider';
 import './i18n';
 import './theme/theme.css';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ThemeProvider>
-      <BrowserRouter>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
-      </BrowserRouter>
-    </ThemeProvider>
-  </StrictMode>,
-);
+function routerBasename(): string | undefined {
+  const base = import.meta.env.BASE_URL;
+  if (base === '/' || base === '') {
+    return undefined;
+  }
+  return base.replace(/\/$/, '');
+}
+
+async function bootstrap() {
+  if (isDemoMode()) {
+    const { startDemoMocks } = await import('./demo/startDemo');
+    await startDemoMocks();
+  }
+
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <ThemeProvider>
+        <BrowserRouter basename={routerBasename()}>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </BrowserRouter>
+      </ThemeProvider>
+    </StrictMode>,
+  );
+}
+
+void bootstrap();
