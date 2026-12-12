@@ -1,42 +1,88 @@
-import { useCallback } from 'react';
+import { hasPermission } from '@cryptoarm/contracts';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { fetchCursorPage } from '../api/client';
+import { ApiError } from '../api/client';
+import { auditApi } from '../api/auditApi';
+import type { JournalListFilters } from '../api/audit-types';
 import { useAuth } from '../auth/AuthProvider';
 import { InfiniteList } from '../components/InfiniteList';
-
-/** Row shape the journal list can render. The API still returns an empty page. */
-export interface JournalEntry {
-  id: string;
-  action: string;
-  actor?: string | null;
-  createdAt?: string;
-  objectType?: string | null;
-}
+import {
+  JournalFilters,
+  emptyJournalFilters,
+  serializeJournalFilters,
+} from '../components/JournalFilters';
+import { JournalEventRow } from '../components/JournalEventRow';
 
 export function JournalPage() {
   const { t } = useTranslation();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  const [draftFilters, setDraftFilters] = useState<JournalListFilters>(emptyJournalFilters);
+  const [committedFilters, setCommittedFilters] = useState<JournalListFilters>(emptyJournalFilters);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  const canExport = user ? hasPermission(user.role, 'journal.export') : false;
+
   const fetchPage = useCallback(
     (args: { cursor: string | null; limit: number; q: string; signal: AbortSignal }) =>
-      fetchCursorPage<JournalEntry>('/api/audit-events', { ...args, token }),
-    [token],
+      auditApi.list({
+        cursor: args.cursor,
+        limit: args.limit,
+        filters: committedFilters,
+        token,
+        signal: args.signal,
+      }),
+    [committedFilters, token],
   );
+
+  const exportCsv = async () => {
+    setExportBusy(true);
+    setExportError(null);
+    try {
+      await auditApi.exportCsv(committedFilters, { token });
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 403) {
+        setExportError(t('journal.exportForbidden'));
+      } else {
+        setExportError(t('journal.exportFailed'));
+      }
+    } finally {
+      setExportBusy(false);
+    }
+  };
+
+  if (!user) {
+    return <p role="status">{t('list.loading')}</p>;
+  }
 
   return (
     <section>
-      <h1>{t('journal.title')}</h1>
+      <header className="page-header">
+        <h1>{t('journal.title')}</h1>
+        {canExport ? (
+          <button type="button" onClick={() => void exportCsv()} disabled={exportBusy}>
+            {t('journal.exportCsv')}
+          </button>
+        ) : null}
+      </header>
       <p className="muted">{t('journal.lead')}</p>
+      {exportError ? (
+        <p className="alert" role="alert">
+          {exportError}
+        </p>
+      ) : null}
       <InfiniteList
         fetchPage={fetchPage}
+        filterKey={serializeJournalFilters(committedFilters)}
+        filterBar={
+          <JournalFilters
+            value={draftFilters}
+            onChange={setDraftFilters}
+            onCommittedChange={setCommittedFilters}
+          />
+        }
         getItemKey={(item) => item.id}
-        renderItem={(item) => (
-          <article className="resource">
-            <strong>{item.action}</strong>
-            <span className="hint">
-              {[item.actor, item.objectType, item.createdAt].filter(Boolean).join(' · ')}
-            </span>
-          </article>
-        )}
+        renderItem={(item) => <JournalEventRow item={item} />}
         labels={{
           search: t('journal.search'),
           empty: t('journal.empty'),
