@@ -19,6 +19,8 @@ import { AUDIT_RECORDER, type AuditRecorder } from '../audit/audit-recorder';
 import { RefreshToken } from '../database/models/refresh-token.model';
 import { User } from '../database/models/user.model';
 
+export const LAST_ACTIVE_ADMINISTRATOR_CODE = 'last_active_administrator';
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -67,7 +69,10 @@ export class UsersService {
           transaction,
         });
         if (others === 0) {
-          throw new ConflictException('The last active administrator cannot be changed');
+          throw new ConflictException({
+            code: LAST_ACTIVE_ADMINISTRATOR_CODE,
+            message: 'The last active administrator cannot be changed',
+          });
         }
       }
       user.role = nextRole;

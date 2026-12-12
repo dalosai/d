@@ -156,7 +156,10 @@
     "disableConfirm": "Отключить «{{email}}»? Вход в консоль будет недоступен.",
     "disableConfirmYes": "Отключить",
     "actionFailed": "Не удалось выполнить действие",
-    "self": "вы"
+    "self": "вы",
+    "errors": {
+      "lastActiveAdministrator": "Нельзя изменить последнего активного администратора"
+    }
   },
   "roles": {
     "ADMIN": "Администратор",

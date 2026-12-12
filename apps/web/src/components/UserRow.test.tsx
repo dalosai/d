@@ -54,6 +54,7 @@ describe('UserRow', () => {
       status: 409,
       statusText: 'Conflict',
       json: async () => ({
+        code: 'last_active_administrator',
         message: 'The last active administrator cannot be changed',
       }),
     }));
@@ -73,7 +74,7 @@ describe('UserRow', () => {
     const roleSelect = screen.getByLabelText('Роль');
     await user.selectOptions(roleSelect, 'OPERATOR');
     expect(
-      await screen.findByText('The last active administrator cannot be changed'),
+      await screen.findByText('Нельзя изменить последнего активного администратора'),
     ).toBeInTheDocument();
     vi.unstubAllGlobals();
   });

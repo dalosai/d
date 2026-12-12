@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import type { Page } from '@playwright/test';
 
 test('signs in and walks certificates, settings and the journal', async ({ page }) => {
   await page.goto('/');
@@ -18,7 +19,9 @@ test('signs in and walks certificates, settings and the journal', async ({ page 
 
   await page.getByRole('link', { name: 'Настройки' }).click();
   await expect(page.getByRole('heading', { name: 'Настройки' })).toBeVisible();
-  await expect(page.locator('article.setting code', { hasText: 'TRUSTED_LICENSE' })).toBeVisible();
+  await expect(
+    page.locator('article.setting code').filter({ hasText: /^TRUSTED_LICENSE$/ }),
+  ).toBeVisible();
   await expect(page.getByText('entrypoint контейнера').first()).toBeVisible();
 
   await page.getByRole('link', { name: 'Журнал' }).click();

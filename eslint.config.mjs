@@ -40,4 +40,10 @@ export default tseslint.config(
       },
     },
   },
+  {
+    files: ['apps/api/scripts/seed-e2e-operator.cjs'],
+    rules: {
+      '@typescript-eslint/no-require-imports': 'off',
+    },
+  },
 );

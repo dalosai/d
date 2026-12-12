@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api/client';
 import { usersApi } from '../api/usersApi';
+import { usersActionMessage } from '../users/usersActionMessage';
 
 interface UserRowProps {
   user: ConsoleUser;
@@ -32,7 +33,7 @@ export function UserRow({ user, currentUserId, token, onChanged }: UserRowProps)
       onChanged();
     } catch (caught) {
       if (caught instanceof ApiError) {
-        setActionError(caught.message || t('users.actionFailed'));
+        setActionError(usersActionMessage(t, caught));
       } else {
         setActionError(t('users.actionFailed'));
       }
