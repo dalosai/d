@@ -5,8 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:demo": "msw init public/ --save && VITE_DEMO=1 vite",
     "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "build:demo": "msw init public/ --save && tsc -p tsconfig.json --noEmit && VITE_DEMO=1 vite build && cp dist/index.html dist/404.html",
     "preview": "vite preview",
+    "preview:demo": "VITE_DEMO=1 vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
   },
@@ -26,8 +29,14 @@
     "@types/react-dom": "^19.0.2",
     "@vitejs/plugin-react": "^4.3.4",
     "jsdom": "^25.0.1",
+    "msw": "2.10.4",
     "typescript": "^5.7.2",
     "vite": "^6.0.6",
     "vitest": "^2.1.8"
+  },
+  "msw": {
+    "workerDirectory": [
+      "public"
+    ]
   }
 }

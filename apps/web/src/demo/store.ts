@@ -1,0 +1,547 @@
+import {
+  CERT_STORES,
+  clampPageLimit,
+  hasPermission,
+  maskSecret,
+  SERVER_SETTINGS,
+  validateSettingValue,
+  type AuthUser,
+  type CertStore,
+  type ConsoleUser,
+  type CursorPage,
+  type Permission,
+  type Role,
+  type StoredCertificate,
+} from '@cryptoarm/contracts';
+import type { AuditListItem } from '../api/audit-types';
+import type {
+  SettingHistoryItem,
+  SettingSnapshotItem,
+  SettingsSnapshot,
+} from '../api/settings-types';
+import { DEMO_PASSWORD, DEMO_USERS, demoAccessToken, parseDemoAccessToken } from './constants';
+import { readDemoSessionUserId, writeDemoSessionUserId } from './demoSession';
+import { bytesFromBase64, sha1Hex, sha256Hex, sha256HexFromString } from './crypto';
+
+type SettingValueRow = { value: string };
+
+function newId(): string {
+  return crypto.randomUUID();
+}
+
+function seedCertificates(): StoredCertificate[] {
+  const samples: Omit<StoredCertificate, 'thumbprintSha1' | 'thumbprintSha256'>[] = [
+    {
+      store: 'ROOT',
+      subject: 'CN=Demo Root CA, O=CryptoARM Demo, C=RU',
+      issuer: 'CN=Demo Root CA, O=CryptoARM Demo, C=RU',
+      serial: '1A2B3C4D5E6F708090',
+      signatureAlgorithmOid: '1.2.643.7.1.1.1.1',
+      notBefore: '2024-06-01T00:00:00.000Z',
+      notAfter: '2029-05-31T23:59:59.000Z',
+      keyUsage: ['keyCertSign', 'cRLSign'],
+      hasPrivateKey: false,
+      status: 'valid',
+      revokedAt: null,
+    },
+    {
+      store: 'MY',
+      subject: 'CN=Иванов Иван Иванович, SNILS=123-456-789 01',
+      issuer: 'CN=Demo Issuing CA, O=CryptoARM Demo, C=RU',
+      serial: '00AABBCCDDEEFF001122',
+      signatureAlgorithmOid: '1.2.643.7.1.1.1.1',
+      notBefore: '2025-03-15T00:00:00.000Z',
+      notAfter: '2026-03-14T23:59:59.000Z',
+      keyUsage: ['digitalSignature', 'nonRepudiation'],
+      hasPrivateKey: true,
+      status: 'expiring',
+      revokedAt: null,
+    },
+    {
+      store: 'MY',
+      subject: 'CN=Petrov Petr, E=petrov@example.com',
+      issuer: 'CN=Demo Issuing CA, O=CryptoARM Demo, C=RU',
+      serial: '77889900AABBCCDD',
+      signatureAlgorithmOid: '1.2.643.7.1.1.1.1',
+      notBefore: '2023-01-01T00:00:00.000Z',
+      notAfter: '2024-12-31T23:59:59.000Z',
+      keyUsage: ['digitalSignature'],
+      hasPrivateKey: true,
+      status: 'expired',
+      revokedAt: null,
+    },
+  ];
+  const thumbprints = [
+    { sha1: 'a1b2c3d4e5f6789012345678abcdef1234567890ab', sha256: 'aa'.repeat(32) },
+    { sha1: 'b2c3d4e5f6789012345678abcdef1234567890abcd', sha256: 'bb'.repeat(32) },
+    { sha1: 'c3d4e5f6789012345678abcdef1234567890abcdef', sha256: 'cc'.repeat(32) },
+  ];
+  return samples.map((row, index) => {
+    const prints = thumbprints[index]!;
+    return { ...row, thumbprintSha1: prints.sha1, thumbprintSha256: prints.sha256 };
+  });
+}
+
+function seedSettingsValues(): Map<string, SettingValueRow> {
+  const map = new Map<string, SettingValueRow>();
+  for (const definition of SERVER_SETTINGS) {
+    const raw = definition.defaultValue ?? '';
+    if (raw) {
+      map.set(definition.key, { value: raw });
+    }
+  }
+  map.set('STAMP_COLOR', { value: '#1D4ED8' });
+  map.set('MANAGEMENT_TOKEN', { value: 'demo-management-token' });
+  return map;
+}
+
+function seedAuditEvents(): AuditListItem[] {
+  const now = Date.now();
+  return [
+    {
+      id: newId(),
+      occurredAt: new Date(now - 3600_000).toISOString(),
+      actorUserId: DEMO_USERS.admin.id,
+      actorEmail: DEMO_USERS.admin.email,
+      action: 'auth.login',
+      objectType: 'user',
+      objectId: DEMO_USERS.admin.id,
+      metadata: { method: 'local' },
+    },
+    {
+      id: newId(),
+      occurredAt: new Date(now - 7200_000).toISOString(),
+      actorUserId: DEMO_USERS.operator.id,
+      actorEmail: DEMO_USERS.operator.email,
+      action: 'certificates.import',
+      objectType: 'certificate',
+      objectId: 'MY:aabb',
+      metadata: { store: 'MY' },
+    },
+    {
+      id: newId(),
+      occurredAt: new Date(now - 86_400_000).toISOString(),
+      actorUserId: DEMO_USERS.admin.id,
+      actorEmail: DEMO_USERS.admin.email,
+      action: 'settings.update',
+      objectType: 'setting',
+      objectId: 'STAMP_COLOR',
+      metadata: { secret: false },
+    },
+  ];
+}
+
+function snapshotItem(key: string, stored: SettingValueRow | undefined): SettingSnapshotItem {
+  const definition = SERVER_SETTINGS.find((item) => item.key === key);
+  const secret = definition?.secret ?? false;
+  const value = stored?.value ?? definition?.defaultValue ?? '';
+  return {
+    key,
+    secret,
+    value: secret ? maskSecret(value) : value,
+  };
+}
+
+async function hashSetting(value: string): Promise<string> {
+  return sha256HexFromString(value);
+}
+
+function paginateByCursor<T>(
+  items: T[],
+  cursor: string | null,
+  limit: number,
+  cursorOf: (item: T) => string,
+): CursorPage<T> {
+  const start = cursor ? items.findIndex((item) => cursorOf(item) === cursor) + 1 : 0;
+  const slice = items.slice(Math.max(0, start), Math.max(0, start) + limit);
+  const last = slice[slice.length - 1];
+  const nextCursor = start + limit < items.length && last ? cursorOf(last) : null;
+  return { items: slice, nextCursor };
+}
+
+export class DemoStore {
+  private revision = 3n;
+  private settingsValues = seedSettingsValues();
+  private settingChanges: SettingHistoryItem[] = [];
+  private certificates = seedCertificates();
+  private auditEvents = seedAuditEvents();
+  private users: ConsoleUser[] = [
+    { ...DEMO_USERS.admin, disabled: false },
+    { ...DEMO_USERS.operator, disabled: false },
+  ];
+  providers() {
+    return { local: true as const, oidc: false };
+  }
+
+  login(email: string, password: string) {
+    if (password !== DEMO_PASSWORD) {
+      return { ok: false as const, status: 401 };
+    }
+    const user = Object.values(DEMO_USERS).find((row) => row.email === email);
+    if (!user) {
+      return { ok: false as const, status: 401 };
+    }
+    writeDemoSessionUserId(user.id);
+    return {
+      ok: true as const,
+      body: {
+        accessToken: demoAccessToken(user.id),
+        tokenType: 'Bearer' as const,
+        expiresIn: 3600,
+      },
+    };
+  }
+
+  refresh() {
+    const userId = readDemoSessionUserId();
+    if (!userId) {
+      return { ok: false as const, status: 401 };
+    }
+    return {
+      ok: true as const,
+      body: {
+        accessToken: demoAccessToken(userId),
+        tokenType: 'Bearer' as const,
+        expiresIn: 3600,
+      },
+    };
+  }
+
+  logout() {
+    writeDemoSessionUserId(null);
+  }
+
+  resolveAuthUser(authorization: string | null): AuthUser | null {
+    const token = readBearer(authorization);
+    const userId = parseDemoAccessToken(token);
+    if (!userId) {
+      return null;
+    }
+    const user = Object.values(DEMO_USERS).find((row) => row.id === userId);
+    return user ?? null;
+  }
+
+  requirePermission(authorization: string | null, permission: Permission): AuthUser {
+    const user = this.resolveAuthUser(authorization);
+    if (!user) {
+      throw { status: 401, message: 'Unauthorized' };
+    }
+    if (!hasPermission(user.role, permission)) {
+      throw { status: 403, message: 'Forbidden' };
+    }
+    return user;
+  }
+
+  me(authorization: string | null): AuthUser {
+    const user = this.resolveAuthUser(authorization);
+    if (!user) {
+      throw { status: 401, message: 'Unauthorized' };
+    }
+    return user;
+  }
+
+  settingsSnapshot(): SettingsSnapshot {
+    const items = SERVER_SETTINGS.map((definition) =>
+      snapshotItem(definition.key, this.settingsValues.get(definition.key)),
+    );
+    return { revision: Number(this.revision), items };
+  }
+
+  revealSetting(authorization: string | null, key: string) {
+    this.requirePermission(authorization, 'settings.secrets.reveal');
+    const definition = SERVER_SETTINGS.find((item) => item.key === key);
+    if (!definition) {
+      throw { status: 404, message: 'Setting not found' };
+    }
+    const stored = this.settingsValues.get(key);
+    const value = stored?.value ?? definition.defaultValue ?? '';
+    return { key, value };
+  }
+
+  listSettingHistory(
+    authorization: string | null,
+    key: string,
+    limitRaw: string | null,
+    cursor: string | null,
+  ) {
+    this.requirePermission(authorization, 'settings.read');
+    const definition = SERVER_SETTINGS.find((item) => item.key === key);
+    if (!definition) {
+      throw { status: 404, message: 'Setting not found' };
+    }
+    const filtered = this.settingChanges.filter((row) => row.key === key);
+    const limit = clampPageLimit(limitRaw);
+    return paginateByCursor(filtered, cursor, limit, (item) => item.id);
+  }
+
+  async patchSetting(authorization: string | null, key: string, value: string) {
+    const actor = this.requirePermission(authorization, 'settings.write');
+    const definition = SERVER_SETTINGS.find((item) => item.key === key);
+    if (!definition) {
+      throw { status: 400, message: 'Unknown setting key' };
+    }
+    if (definition.secret && value.trim() === '') {
+      return this.settingsSnapshot();
+    }
+    const check = validateSettingValue(definition, value);
+    if (!check.ok) {
+      throw { status: 400, message: check.code };
+    }
+    const stored = value.trim();
+    this.settingsValues.set(key, { value: stored });
+    this.revision += 1n;
+    this.settingChanges.unshift({
+      id: newId(),
+      changedAt: new Date().toISOString(),
+      actorUserId: actor.id,
+      actorEmail: actor.email,
+      key,
+      secret: definition.secret,
+      value: definition.secret ? null : stored,
+      valueHash: definition.secret ? await hashSetting(stored) : null,
+    });
+    this.auditEvents.unshift({
+      id: newId(),
+      occurredAt: new Date().toISOString(),
+      actorUserId: actor.id,
+      actorEmail: actor.email,
+      action: 'settings.update',
+      objectType: 'setting',
+      objectId: key,
+      metadata: { secret: definition.secret },
+    });
+    return this.settingsSnapshot();
+  }
+
+  listCertificates(
+    authorization: string | null,
+    limitRaw: string | null,
+    cursor: string | null,
+    q: string | null,
+    store: string | null,
+  ): CursorPage<StoredCertificate> {
+    this.requirePermission(authorization, 'certificates.read');
+    let items = [...this.certificates];
+    if (store && CERT_STORES.includes(store as CertStore)) {
+      items = items.filter((item) => item.store === store);
+    }
+    if (q) {
+      const needle = q.toLowerCase();
+      items = items.filter(
+        (item) =>
+          item.subject.toLowerCase().includes(needle) ||
+          item.serial.toLowerCase().includes(needle) ||
+          item.thumbprintSha1.includes(needle),
+      );
+    }
+    items.sort((a, b) => a.thumbprintSha1.localeCompare(b.thumbprintSha1));
+    const limit = clampPageLimit(limitRaw);
+    return paginateByCursor(items, cursor, limit, (item) => item.thumbprintSha1);
+  }
+
+  getCertificate(
+    authorization: string | null,
+    store: CertStore,
+    thumbprint: string,
+  ): StoredCertificate {
+    this.requirePermission(authorization, 'certificates.read');
+    const cert = this.findCert(store, thumbprint);
+    if (!cert) {
+      throw { status: 404, message: 'Certificate not found' };
+    }
+    return cert;
+  }
+
+  async importCertificate(
+    authorization: string | null,
+    body: { store: CertStore; derBase64: string; password?: string },
+  ): Promise<StoredCertificate> {
+    const actor = this.requirePermission(authorization, 'certificates.import');
+    if (!CERT_STORES.includes(body.store)) {
+      throw { status: 400, message: 'Invalid store' };
+    }
+    const der = bytesFromBase64(body.derBase64);
+    if (der.length === 0) {
+      throw { status: 400, message: 'Invalid certificate payload' };
+    }
+    const thumbprintSha1 = await sha1Hex(der);
+    const thumbprintSha256 = await sha256Hex(der);
+    const hasPrivateKey = body.password !== undefined && body.password.length > 0;
+    const cert: StoredCertificate = {
+      store: body.store,
+      subject: `CN=imported-${body.store}-${thumbprintSha1.slice(0, 8)}`,
+      issuer: 'CN=Demo Issuing CA, O=CryptoARM Demo, C=RU',
+      serial: thumbprintSha1.slice(0, 16).toUpperCase(),
+      thumbprintSha1,
+      thumbprintSha256,
+      signatureAlgorithmOid: '1.2.643.7.1.1.1.1',
+      notBefore: new Date().toISOString(),
+      notAfter: new Date(Date.now() + 365 * 24 * 3600_000).toISOString(),
+      keyUsage: hasPrivateKey ? ['digitalSignature'] : [],
+      hasPrivateKey,
+      status: 'valid',
+      revokedAt: null,
+    };
+    const existing = this.certificates.findIndex(
+      (item) => item.store === cert.store && item.thumbprintSha1 === cert.thumbprintSha1,
+    );
+    if (existing >= 0) {
+      this.certificates[existing] = cert;
+    } else {
+      this.certificates.push(cert);
+    }
+    this.auditEvents.unshift({
+      id: newId(),
+      occurredAt: new Date().toISOString(),
+      actorUserId: actor.id,
+      actorEmail: actor.email,
+      action: 'certificates.import',
+      objectType: 'certificate',
+      objectId: `${cert.store}:${cert.thumbprintSha1}`,
+      metadata: { store: cert.store },
+    });
+    return cert;
+  }
+
+  exportCertificate(authorization: string | null, store: CertStore, thumbprint: string) {
+    this.requirePermission(authorization, 'certificates.export');
+    const cert = this.findCert(store, thumbprint);
+    if (!cert) {
+      throw { status: 404, message: 'Certificate not found' };
+    }
+    const bytes = new Uint8Array(cert.thumbprintSha1.length / 2);
+    for (let index = 0; index < bytes.length; index += 1) {
+      bytes[index] = Number.parseInt(cert.thumbprintSha1.slice(index * 2, index * 2 + 2), 16);
+    }
+    let binary = '';
+    for (const byte of bytes) {
+      binary += String.fromCharCode(byte);
+    }
+    return { derBase64: btoa(binary) };
+  }
+
+  deleteCertificate(authorization: string | null, store: CertStore, thumbprint: string) {
+    const actor = this.requirePermission(authorization, 'certificates.delete');
+    const before = this.certificates.length;
+    this.certificates = this.certificates.filter(
+      (item) => !(item.store === store && item.thumbprintSha1 === thumbprint.toLowerCase()),
+    );
+    if (this.certificates.length === before) {
+      throw { status: 404, message: 'Certificate not found' };
+    }
+    this.auditEvents.unshift({
+      id: newId(),
+      occurredAt: new Date().toISOString(),
+      actorUserId: actor.id,
+      actorEmail: actor.email,
+      action: 'certificates.delete',
+      objectType: 'certificate',
+      objectId: `${store}:${thumbprint}`,
+      metadata: { store },
+    });
+  }
+
+  revokeCertificate(authorization: string | null, store: CertStore, thumbprint: string) {
+    const actor = this.requirePermission(authorization, 'certificates.revoke');
+    const cert = this.findCert(store, thumbprint);
+    if (!cert) {
+      throw { status: 404, message: 'Certificate not found' };
+    }
+    cert.status = 'revoked';
+    cert.revokedAt = new Date().toISOString();
+    this.auditEvents.unshift({
+      id: newId(),
+      occurredAt: new Date().toISOString(),
+      actorUserId: actor.id,
+      actorEmail: actor.email,
+      action: 'certificates.revoke',
+      objectType: 'certificate',
+      objectId: `${store}:${thumbprint}`,
+      metadata: { store },
+    });
+  }
+
+  listAudit(
+    authorization: string | null,
+    limitRaw: string | null,
+    cursor: string | null,
+    filters: Record<string, string | undefined>,
+  ): CursorPage<AuditListItem> {
+    this.requirePermission(authorization, 'journal.read');
+    let items = [...this.auditEvents];
+    if (filters.action) {
+      items = items.filter((item) => item.action === filters.action);
+    }
+    if (filters.actor) {
+      const needle = filters.actor.toLowerCase();
+      items = items.filter((item) => item.actorEmail?.toLowerCase().includes(needle));
+    }
+    if (filters.objectType) {
+      items = items.filter((item) => item.objectType === filters.objectType);
+    }
+    if (filters.from) {
+      const from = Date.parse(filters.from);
+      items = items.filter((item) => Date.parse(item.occurredAt) >= from);
+    }
+    if (filters.to) {
+      const to = Date.parse(filters.to);
+      items = items.filter((item) => Date.parse(item.occurredAt) <= to);
+    }
+    items.sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+    const limit = clampPageLimit(limitRaw);
+    return paginateByCursor(items, cursor, limit, (item) => item.id);
+  }
+
+  exportAuditCsv(authorization: string | null): string {
+    this.requirePermission(authorization, 'journal.export');
+    const header = 'occurredAt,action,actorEmail,objectType,objectId\n';
+    const rows = this.auditEvents
+      .map(
+        (item) =>
+          `${item.occurredAt},${item.action},${item.actorEmail ?? ''},${item.objectType ?? ''},${item.objectId ?? ''}`,
+      )
+      .join('\n');
+    return header + rows;
+  }
+
+  listUsers(authorization: string | null, limitRaw: string | null, cursor: string | null) {
+    this.requirePermission(authorization, 'users.manage');
+    const items = [...this.users].sort((a, b) => a.email.localeCompare(b.email));
+    const limit = clampPageLimit(limitRaw);
+    return paginateByCursor(items, cursor, limit, (item) => item.id);
+  }
+
+  updateUser(authorization: string | null, id: string, patch: { role?: Role; disabled?: boolean }) {
+    this.requirePermission(authorization, 'users.manage');
+    const index = this.users.findIndex((item) => item.id === id);
+    if (index < 0) {
+      throw { status: 404, message: 'User not found' };
+    }
+    const current = this.users[index]!;
+    if (current.email === DEMO_USERS.admin.email && patch.disabled === true) {
+      throw { status: 400, message: 'Cannot disable the last admin' };
+    }
+    this.users[index] = {
+      ...current,
+      ...(patch.role !== undefined ? { role: patch.role } : {}),
+      ...(patch.disabled !== undefined ? { disabled: patch.disabled } : {}),
+    };
+    return this.users[index]!;
+  }
+
+  private findCert(store: CertStore, thumbprint: string): StoredCertificate | undefined {
+    const normalized = thumbprint.toLowerCase();
+    return this.certificates.find(
+      (item) => item.store === store && item.thumbprintSha1 === normalized,
+    );
+  }
+}
+
+function readBearer(authorization: string | null): string | null {
+  if (!authorization?.startsWith('Bearer ')) {
+    return null;
+  }
+  return authorization.slice('Bearer '.length).trim() || null;
+}
+
+export const demoStore = new DemoStore();
