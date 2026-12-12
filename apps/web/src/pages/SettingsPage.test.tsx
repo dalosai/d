@@ -58,7 +58,7 @@ describe('SettingsPage', () => {
   });
 
   it('marks TRUSTED_LICENSE as entrypoint and saves STAMP_COLOR with history', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     let revision = 0;
     const fetchMock = vi.fn(async (input: RequestInfo, init?: RequestInit) => {
       const url = String(input);
@@ -134,7 +134,7 @@ describe('SettingsPage', () => {
   });
 
   it('shows validation feedback from the API', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo, init?: RequestInit) => {
