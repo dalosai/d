@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode, type ReactElement } from 'react';
 import type { CursorPage } from '@cryptoarm/contracts';
 import { useInfiniteCursor } from '../hooks/useInfiniteCursor';
 
@@ -31,11 +31,17 @@ export function InfiniteList<T>({
   getItemKey,
   renderItem,
   labels,
+  filterKey,
+  filterBar,
 }: {
   fetchPage: (args: FetchArgs) => Promise<CursorPage<T>>;
   getItemKey: (item: T) => string;
   renderItem: (item: T) => ReactNode;
   labels: InfiniteListLabels;
+  /** When set, resets the cursor instead of the built-in search field. */
+  filterKey?: string;
+  /** Renders in place of the default search input (use with `filterKey`). */
+  filterBar?: ReactElement;
 }) {
   const [q, setQ] = useState('');
   const [committedQ, setCommittedQ] = useState('');
@@ -45,24 +51,29 @@ export function InfiniteList<T>({
     return () => window.clearTimeout(timer);
   }, [q]);
 
+  const activeQueryKey = filterKey ?? committedQ;
+  const searchQuery = filterKey === undefined ? committedQ : '';
+
   const loadPage = useCallback(
     (args: { cursor: string | null; limit: number; signal: AbortSignal }) =>
-      fetchPage({ ...args, q: committedQ }),
-    [fetchPage, committedQ],
+      fetchPage({ ...args, q: searchQuery }),
+    [fetchPage, searchQuery],
   );
-  const list = useInfiniteCursor({ queryKey: committedQ, fetchPage: loadPage });
+  const list = useInfiniteCursor({ queryKey: activeQueryKey, fetchPage: loadPage });
 
   return (
     <div className="infinite">
-      <label>
-        {labels.search}
-        <input
-          type="search"
-          value={q}
-          onChange={(event) => setQ(event.target.value)}
-          autoComplete="off"
-        />
-      </label>
+      {filterBar ?? (
+        <label>
+          {labels.search}
+          <input
+            type="search"
+            value={q}
+            onChange={(event) => setQ(event.target.value)}
+            autoComplete="off"
+          />
+        </label>
+      )}
       {list.loading && list.items.length === 0 ? <ListSkeleton /> : null}
       {list.loading ? (
         <p className="sr-only" role="status">

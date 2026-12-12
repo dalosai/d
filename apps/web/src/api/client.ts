@@ -106,16 +106,15 @@ export async function apiSend<T>(path: string, init: ApiSendInit = {}): Promise<
   throw new ApiError((detail ?? response.statusText) || 'request failed', response.status, body);
 }
 
-export function fetchCursorPage<T>(
+export function buildCursorPageUrl(
   path: string,
   args: {
     cursor: string | null;
     limit: number;
     q?: string;
-    token: string | null;
-    signal: AbortSignal;
+    params?: Record<string, string | undefined>;
   },
-): Promise<CursorPage<T>> {
+): string {
   const url = new URL(path, window.location.origin);
   url.searchParams.set('limit', String(args.limit));
   if (args.cursor) {
@@ -124,10 +123,82 @@ export function fetchCursorPage<T>(
   if (args.q) {
     url.searchParams.set('q', args.q);
   }
-  return apiSend<CursorPage<T>>(`${url.pathname}${url.search}`, {
+  if (args.params) {
+    for (const [key, value] of Object.entries(args.params)) {
+      if (value !== undefined && value !== '') {
+        url.searchParams.set(key, value);
+      }
+    }
+  }
+  return `${url.pathname}${url.search}`;
+}
+
+export function fetchCursorPage<T>(
+  path: string,
+  args: {
+    cursor: string | null;
+    limit: number;
+    q?: string;
+    params?: Record<string, string | undefined>;
+    token: string | null;
+    signal: AbortSignal;
+  },
+): Promise<CursorPage<T>> {
+  return apiSend<CursorPage<T>>(buildCursorPageUrl(path, args), {
     token: args.token,
     signal: args.signal,
   });
+}
+
+export async function apiDownload(
+  path: string,
+  init: { token?: string | null; signal?: AbortSignal; retried?: boolean } = {},
+): Promise<Blob> {
+  const token = init.token === undefined ? getAccessToken() : init.token;
+  const headers = new Headers();
+  if (token) {
+    headers.set('authorization', `Bearer ${token}`);
+  }
+  const response = await fetch(path, {
+    method: 'GET',
+    headers,
+    signal: init.signal,
+    credentials: 'include',
+  });
+  if (response.ok) {
+    return response.blob();
+  }
+  if (response.status === 401 && token && !init.retried && !path.startsWith('/api/auth/refresh')) {
+    try {
+      const session = await refreshSession(init.signal);
+      return apiDownload(path, { ...init, token: session.accessToken, retried: true });
+    } catch {
+      setAccessToken(null);
+    }
+  }
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    body = undefined;
+  }
+  const detail = errorMessageFromBody(body);
+  throw new ApiError((detail ?? response.statusText) || 'request failed', response.status, body);
+}
+
+export function downloadBlob(blob: Blob, filename: string): void {
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    const anchor = document.createElement('a');
+    anchor.href = objectUrl;
+    anchor.download = filename;
+    anchor.rel = 'noopener';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
 }
 
 export const authApi = {

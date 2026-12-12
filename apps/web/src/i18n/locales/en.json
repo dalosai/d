@@ -123,9 +123,17 @@
   },
   "journal": {
     "title": "Journal",
-    "lead": "Admin actions and server events. Rows appear once journal ingest is implemented.",
+    "lead": "Admin actions and server events in one timeline. Filter by action, actor, object type, or time range.",
     "empty": "No events yet",
-    "search": "Filter"
+    "search": "Filter",
+    "filtersLegend": "Journal filters",
+    "filterActor": "Actor",
+    "filterObjectType": "Object type",
+    "filterFrom": "From",
+    "filterTo": "To",
+    "exportCsv": "Export CSV",
+    "exportFailed": "Could not export the journal",
+    "exportForbidden": "You do not have permission to export the journal"
   },
   "list": {
     "loading": "Loading…",
