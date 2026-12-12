@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import type { Page } from '@playwright/test';
 
 test('signs in and walks certificates, settings and the journal', async ({ page }) => {
   await page.goto('/');

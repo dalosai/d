@@ -11,6 +11,7 @@ export PORT="${PORT:-3000}"
 pnpm --filter @cryptoarm/contracts build
 pnpm --filter @cryptoarm/api build
 node apps/api/dist/database/migrate.js
+pnpm --filter @cryptoarm/api exec node ../../scripts/seed-e2e-operator.cjs
 pnpm --filter @cryptoarm/web build
 node apps/api/dist/main.js &
 api_pid=$!

@@ -156,7 +156,10 @@
     "disableConfirm": "Disable «{{email}}»? They will not be able to sign in.",
     "disableConfirmYes": "Disable",
     "actionFailed": "The action failed",
-    "self": "you"
+    "self": "you",
+    "errors": {
+      "lastActiveAdministrator": "The last active administrator cannot be changed"
+    }
   },
   "roles": {
     "ADMIN": "Administrator",
