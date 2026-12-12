@@ -1,15 +1,6 @@
 import { buildCursorPageUrl, apiDownload, downloadBlob, fetchCursorPage } from './client';
 import type { AuditListPage, JournalListFilters } from './audit-types';
-
-function filterParams(filters: JournalListFilters): Record<string, string | undefined> {
-  return {
-    action: filters.action?.trim() || undefined,
-    actor: filters.actor?.trim() || undefined,
-    objectType: filters.objectType?.trim() || undefined,
-    from: filters.from?.trim() || undefined,
-    to: filters.to?.trim() || undefined,
-  };
-}
+import { journalFilterParams } from './journalFilterParams';
 
 export const auditApi = {
   list: (args: {
@@ -22,7 +13,7 @@ export const auditApi = {
     fetchCursorPage('/api/audit-events', {
       cursor: args.cursor,
       limit: args.limit,
-      params: filterParams(args.filters),
+      params: journalFilterParams(args.filters),
       token: args.token,
       signal: args.signal,
     }),
@@ -34,7 +25,7 @@ export const auditApi = {
     const url = buildCursorPageUrl('/api/audit-events/export', {
       cursor: null,
       limit: 1,
-      params: filterParams(filters),
+      params: journalFilterParams(filters),
     });
     const blob = await apiDownload(url, { token, signal });
     downloadBlob(blob, 'audit-events.csv');

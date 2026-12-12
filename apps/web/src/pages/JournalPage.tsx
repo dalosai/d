@@ -39,7 +39,7 @@ export function JournalPage() {
     setExportBusy(true);
     setExportError(null);
     try {
-      await auditApi.exportCsv(draftFilters, { token });
+      await auditApi.exportCsv(committedFilters, { token });
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 403) {
         setExportError(t('journal.exportForbidden'));

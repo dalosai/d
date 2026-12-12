@@ -28,6 +28,21 @@ class IdleObserver {
   }
 }
 
+class IntersectingObserver {
+  constructor(private readonly callback: IntersectionObserverCallback) {}
+  observe() {
+    this.callback(
+      [{ isIntersecting: true } as IntersectionObserverEntry],
+      this as unknown as IntersectionObserver,
+    );
+  }
+  disconnect() {}
+  unobserve() {}
+  takeRecords() {
+    return [];
+  }
+}
+
 const loginEvent = {
   id: 'e1',
   occurredAt: '2026-01-15T10:00:00.000Z',
@@ -103,6 +118,72 @@ describe('JournalPage', () => {
     vi.unstubAllGlobals();
   });
 
+  it('restarts the list from the first page when filters change', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    vi.stubGlobal('IntersectionObserver', IntersectingObserver);
+    const pageTwoEvent = {
+      ...loginEvent,
+      id: 'e-page-2',
+      action: 'settings.read',
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo, _init?: RequestInit) => {
+      const url = String(input);
+      const cursor = new URL(url, 'http://localhost').searchParams.get('cursor');
+      const action = new URL(url, 'http://localhost').searchParams.get('action');
+      if (action === 'certificate.import') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            items: [{ ...loginEvent, id: 'e-import', action: 'certificate.import' }],
+            nextCursor: null,
+          }),
+        };
+      }
+      if (cursor === 'cursor-2') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ items: [pageTwoEvent], nextCursor: null }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ items: [loginEvent], nextCursor: 'cursor-2' }),
+      };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <I18nextProvider i18n={i18n}>
+        <JournalPage />
+      </I18nextProvider>,
+    );
+
+    expect(await screen.findByText('auth.login')).toBeInTheDocument();
+    expect(await screen.findByText('settings.read')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some((call) => String(call[0]).includes('cursor=cursor-2'))).toBe(
+      true,
+    );
+
+    await user.type(screen.getByRole('searchbox', { name: 'Фильтр' }), 'certificate.import');
+    await vi.advanceTimersByTimeAsync(JOURNAL_FILTER_DEBOUNCE_MS);
+    await waitFor(() => {
+      expect(screen.getByText('certificate.import')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('settings.read')).not.toBeInTheDocument();
+
+    const filterCalls = fetchMock.mock.calls
+      .map((call) => String(call[0]))
+      .filter((url) => url.includes('action=certificate.import'));
+    expect(filterCalls.length).toBeGreaterThan(0);
+    expect(filterCalls.every((url) => !url.includes('cursor='))).toBe(true);
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
   it('hides CSV export for an operator', async () => {
     authRole.role = 'OPERATOR';
     vi.stubGlobal(
@@ -122,6 +203,60 @@ describe('JournalPage', () => {
 
     await screen.findByText('auth.login');
     expect(screen.queryByRole('button', { name: 'Экспорт CSV' })).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it('exports CSV using committed filters after debounce', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const fetchMock = vi.fn(async (input: RequestInfo, _init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/export')) {
+        return {
+          ok: true,
+          status: 200,
+          blob: async () => new Blob(['id,action\n'], { type: 'text/csv' }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ items: [loginEvent], nextCursor: null }),
+      };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    Object.defineProperty(URL, 'createObjectURL', {
+      value: vi.fn(() => 'blob:mock'),
+      configurable: true,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      value: vi.fn(),
+      configurable: true,
+    });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    render(
+      <I18nextProvider i18n={i18n}>
+        <JournalPage />
+      </I18nextProvider>,
+    );
+
+    await screen.findByText('auth.login');
+    await user.type(screen.getByRole('searchbox', { name: 'Фильтр' }), 'auth.login');
+    await user.click(screen.getByRole('button', { name: 'Экспорт CSV' }));
+    let exportUrl = fetchMock.mock.calls
+      .map((call) => String(call[0]))
+      .find((u) => u.includes('/export'));
+    expect(exportUrl).toBeDefined();
+    expect(exportUrl).not.toContain('action=auth.login');
+
+    await vi.advanceTimersByTimeAsync(JOURNAL_FILTER_DEBOUNCE_MS);
+    await user.click(screen.getByRole('button', { name: 'Экспорт CSV' }));
+    exportUrl = fetchMock.mock.calls
+      .map((call) => String(call[0]))
+      .find((u) => u.includes('action=auth.login'));
+    expect(exportUrl).toBeDefined();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
