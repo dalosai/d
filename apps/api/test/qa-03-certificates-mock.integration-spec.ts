@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
+import { CERTIFICATE_IMPORT_CA_FORBIDDEN_CODE } from '@cryptoarm/contracts';
 import { AUDIT_RECORDER } from '../src/audit/audit-recorder';
 import type { AuditRecorder } from '../src/audit/audit-recorder';
 import { MockServerManagement } from '../src/server-management/mock-server-management';
@@ -104,6 +105,49 @@ describe('[QA-03] certificates on mock ServerManagement against PostgreSQL', () 
     } finally {
       recordSpy.mockRestore();
     }
+  });
+
+  it('returns 403 for operator CA import without calling mock importCertificate', async () => {
+    const operator = await loginAccessToken(app, 'operator@example.com', 'Operator123!');
+    const importSpy = jest.spyOn(server, 'importCertificate');
+    const deleteSpy = jest.spyOn(server, 'deleteCertificate');
+
+    const journalBefore = await httpAgent(app)
+      .get('/api/audit-events')
+      .query({ action: 'certificate.import.failed', limit: 50 })
+      .set(bearer(operator))
+      .expect(200);
+
+    try {
+      const denied = await httpAgent(app)
+        .post('/api/certificates/import')
+        .set(bearer(operator))
+        .send({ store: 'CA', derBase64: Buffer.from('qa03-deny-ca-import').toString('base64') })
+        .expect(403);
+      expect(denied.body.code).toBe(CERTIFICATE_IMPORT_CA_FORBIDDEN_CODE);
+      expect(importSpy).not.toHaveBeenCalled();
+      expect(deleteSpy).not.toHaveBeenCalled();
+
+      const journalAfter = await httpAgent(app)
+        .get('/api/audit-events')
+        .query({ action: 'certificate.import.failed', limit: 50 })
+        .set(bearer(operator))
+        .expect(200);
+      expect(journalAfter.body.items).toHaveLength(journalBefore.body.items.length);
+    } finally {
+      importSpy.mockRestore();
+      deleteSpy.mockRestore();
+    }
+  });
+
+  it('lets admin import into CA', async () => {
+    const admin = await loginAccessToken(app, 'admin@example.com', 'ChangeMe123!');
+    const imported = await httpAgent(app)
+      .post('/api/certificates/import')
+      .set(bearer(admin))
+      .send({ store: 'CA', derBase64: Buffer.from('qa03-admin-ca-import').toString('base64') })
+      .expect(201);
+    expect(imported.body.store).toBe('CA');
   });
 
   it('returns 403 for operator delete without calling mock deleteCertificate', async () => {

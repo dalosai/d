@@ -1,5 +1,6 @@
 import {
   CERT_STORES,
+  canImportCertificateToStore,
   clampPageLimit,
   hasPermission,
   maskSecret,
@@ -359,6 +360,9 @@ export class DemoStore {
     const actor = this.requirePermission(authorization, 'certificates.import');
     if (!CERT_STORES.includes(body.store)) {
       throw { status: 400, message: 'Invalid store' };
+    }
+    if (!canImportCertificateToStore(actor.role, body.store)) {
+      throw { status: 403, message: 'Forbidden' };
     }
     const der = bytesFromBase64(body.derBase64);
     if (der.length === 0) {
