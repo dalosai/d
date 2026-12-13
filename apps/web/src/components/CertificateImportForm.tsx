@@ -1,4 +1,9 @@
-import { CERT_STORES, hasPermission, type Role } from '@cryptoarm/contracts';
+import {
+  CERT_STORES,
+  canImportCertificateToStore,
+  hasPermission,
+  type Role,
+} from '@cryptoarm/contracts';
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api/client';
@@ -7,8 +12,6 @@ import {
   readFileAsDerBase64,
   type CertificateImportBody,
 } from '../api/certificatesApi';
-
-const IMPORT_STORES = CERT_STORES.filter((store) => store === 'ROOT' || store === 'MY');
 
 interface CertificateImportFormProps {
   role: Role;
@@ -23,7 +26,10 @@ export function CertificateImportForm({ role, token, onImported }: CertificateIm
   const fileLabelId = `${formId}-file-label`;
   const passwordLabelId = `${formId}-password-label`;
 
-  const [store, setStore] = useState<CertificateImportBody['store']>('MY');
+  const importStores = CERT_STORES.filter((value) => canImportCertificateToStore(role, value));
+  const [store, setStore] = useState<CertificateImportBody['store']>(
+    importStores.includes('MY') ? 'MY' : (importStores[0] ?? 'MY'),
+  );
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +89,7 @@ export function CertificateImportForm({ role, token, onImported }: CertificateIm
           onChange={(event) => setStore(event.target.value as CertificateImportBody['store'])}
           disabled={busy}
         >
-          {IMPORT_STORES.map((value) => (
+          {importStores.map((value) => (
             <option key={value} value={value}>
               {t(`certificates.stores.${value}`)}
             </option>

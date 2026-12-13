@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { CertStore } from './management';
 
 /** Named assignments. Authorization checks permissions, not these names. */
 export const ROLES = ['ADMIN', 'OPERATOR'] as const;
@@ -11,6 +12,7 @@ export const PERMISSIONS = [
   'certificates.read',
   'certificates.export',
   'certificates.import',
+  'certificates.import.ca',
   'certificates.delete',
   'certificates.revoke',
   'journal.read',
@@ -47,6 +49,17 @@ export function permissionsFor(role: Role): readonly Permission[] {
 
 export function hasPermission(role: Role, permission: Permission): boolean {
   return ROLE_PERMISSIONS[role].includes(permission);
+}
+
+/** Stable API error code when import into CA is denied. */
+export const CERTIFICATE_IMPORT_CA_FORBIDDEN_CODE = 'certificate_import_ca_forbidden';
+
+/** Operator may import into ROOT and MY; CA requires `certificates.import.ca` (admin). */
+export function canImportCertificateToStore(role: Role, store: CertStore): boolean {
+  if (store === 'CA') {
+    return hasPermission(role, 'certificates.import.ca');
+  }
+  return hasPermission(role, 'certificates.import');
 }
 
 export interface OidcRoleMapping {

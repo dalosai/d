@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   Post,
@@ -10,7 +11,12 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import type { CursorPage, StoredCertificate } from '@cryptoarm/contracts';
+import {
+  CERTIFICATE_IMPORT_CA_FORBIDDEN_CODE,
+  canImportCertificateToStore,
+  type CursorPage,
+  type StoredCertificate,
+} from '@cryptoarm/contracts';
 import { z, ZodError } from 'zod';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/permissions.guard';
@@ -48,6 +54,13 @@ export class CertificatesController {
   import(@Body() body: unknown, @Req() request: AuthedRequest): Promise<StoredCertificate> {
     try {
       const parsed = importBodySchema.parse(body);
+      const role = request.user.role;
+      if (!canImportCertificateToStore(role, parsed.store)) {
+        throw new ForbiddenException({
+          code: CERTIFICATE_IMPORT_CA_FORBIDDEN_CODE,
+          message: 'Certificate import into this store is not allowed',
+        });
+      }
       return this.certificates.importCertificate(actorFrom(request), {
         store: parsed.store,
         derBase64: parsed.derBase64,

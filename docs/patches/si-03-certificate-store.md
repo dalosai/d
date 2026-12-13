@@ -96,7 +96,7 @@ Query (все опциональны, кроме того что `limit` кон�
 | `MY`          | `uMy`               | PFX и сертификаты с закрытым ключом оператора.                                                                                                                                                                     |
 | `CA`          | **открытый вопрос** | Промежуточные УЦ: **`mCA`** (машинное) или **`uCA`** (пользовательское)? До решения владельца зафиксировать один вариант в коде и в README образа; в плане допустить feature-flag или env `MANAGEMENT_CA_STORE=mCA | uCA`с default после ответа на пункт 4 в`docs/PLAN.md`. |
 
-Импорт **`ROOT`** и **`MY`** нужен оператору консоли (права `certificates.import` у `OPERATOR` в `packages/contracts/src/auth.ts`). Ограничение «не импортировать CA оператором» консоль держит у себя; сервер принимает любой `store` из `CERT_STORES`, если передан валидный токен модуля.
+Импорт **`ROOT`** и **`MY`** нужен оператору консоли (право `certificates.import` у `OPERATOR` в `packages/contracts/src/auth.ts`). Импорт в **`CA`** — только у admin (`certificates.import.ca`); API консоли отклоняет оператора с **403** до вызова `ServerManagement`. Сервер принимает любой `store` из `CERT_STORES`, если передан валидный токен модуля.
 
 Удаление консоль ограничивает правом `certificates.delete` (только admin); сервер при `DELETE` снова проверяет только `Bearer` модуля.
 
@@ -114,7 +114,7 @@ Query (все опциональны, кроме того что `limit` кон�
 
 **List:** обход хранилища через `certmgr -list -store <…>` (или API `trusted-crypto`), сбор метаданных, фильтр `q`, slice по курсору.
 
-**Import:** запись во временный файл с правами `0600`, вызов install/import (`certmgr -inst`, `-importpfx` или путь из `CRYPTOPRO_PFX_INSTALL_CHAIN` после SI-02); пароль только stdin/флаг, не argv в логах Nest. После успеха — перечитать DER и вернуть `ManagedCertificate`.
+**Import:** запись во временный файл с правами `0600`, вызов install/import (`certmgr -inst`, `-importpfx` или путь из `CRYPTOPRO_PFX_INSTALL_CHAIN` после SI-02); пароль PFX только через stdin или файл `0600`, **не** argv (argv виден в `ps`), не в логах Nest. После успеха — перечитать DER и вернуть `ManagedCertificate`.
 
 **Export:** `certmgr -export` / чтение DER по thumbprint.
 

@@ -6,6 +6,8 @@ export {
   authUserSchema,
   changePasswordRequestSchema,
   hasPermission,
+  canImportCertificateToStore,
+  CERTIFICATE_IMPORT_CA_FORBIDDEN_CODE,
   healthResponseSchema,
   loginRequestSchema,
   loginResponseSchema,
