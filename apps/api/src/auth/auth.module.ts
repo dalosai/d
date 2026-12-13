@@ -28,6 +28,6 @@ import { PermissionsGuard } from './permissions.guard';
   ],
   controllers: [AuthController],
   providers: [AuthService, OidcClient, OidcService, JwtAuthGuard, PermissionsGuard],
-  exports: [JwtAuthGuard, PermissionsGuard, JwtModule],
+  exports: [JwtAuthGuard, PermissionsGuard, JwtModule, SequelizeModule],
 })
 export class AuthModule {}

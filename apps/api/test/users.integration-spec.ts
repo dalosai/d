@@ -92,20 +92,21 @@ describe('console users against PostgreSQL', () => {
       .expect(200);
 
     const remaining = await users.findOne({ where: { email: 'second-admin@example.com' } });
+    const soleAdmin = await token('second-admin@example.com', 'Admin1234!');
     await http()
       .patch(`/api/users/${remaining?.id}`)
-      .set('Authorization', `Bearer ${admin}`)
+      .set('Authorization', `Bearer ${soleAdmin}`)
       .send({ role: 'OPERATOR' })
       .expect(409);
     await http()
       .patch(`/api/users/${remaining?.id}`)
-      .set('Authorization', `Bearer ${admin}`)
+      .set('Authorization', `Bearer ${soleAdmin}`)
       .send({ disabled: true })
       .expect(409);
 
     await http()
       .patch(`/api/users/${operatorRow?.id}`)
-      .set('Authorization', `Bearer ${admin}`)
+      .set('Authorization', `Bearer ${soleAdmin}`)
       .send({ disabled: true })
       .expect(200);
     await http()
