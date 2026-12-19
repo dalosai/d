@@ -1,5 +1,6 @@
 import {
   CERT_STORES,
+  MAX_CERTIFICATE_IMPORT_DER_BYTES,
   canImportCertificateToStore,
   hasPermission,
   type Role,
@@ -38,12 +39,28 @@ export function CertificateImportForm({ role, token, onImported }: CertificateIm
     return null;
   }
 
+  const clearSensitiveFields = (form: HTMLFormElement) => {
+    setPassword('');
+    const input = form.elements.namedItem('certFile') as HTMLInputElement | null;
+    if (input) {
+      input.value = '';
+    }
+  };
+
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const input = event.currentTarget.elements.namedItem('certFile') as HTMLInputElement | null;
+    const form = event.currentTarget;
+    const input = form.elements.namedItem('certFile') as HTMLInputElement | null;
     const file = input?.files?.[0];
     if (!file) {
       setError(t('certificates.importPickFile'));
+      return;
+    }
+    if (file.size > MAX_CERTIFICATE_IMPORT_DER_BYTES) {
+      setError(
+        t('certificates.importFileTooLarge', { maxKb: MAX_CERTIFICATE_IMPORT_DER_BYTES / 1024 }),
+      );
+      clearSensitiveFields(form);
       return;
     }
     setBusy(true);
@@ -55,12 +72,10 @@ export function CertificateImportForm({ role, token, onImported }: CertificateIm
         body.password = password;
       }
       await certificatesApi.import(body, { token });
-      setPassword('');
-      if (input) {
-        input.value = '';
-      }
+      clearSensitiveFields(form);
       onImported();
     } catch (caught) {
+      clearSensitiveFields(form);
       if (caught instanceof ApiError) {
         setError(caught.message || t('certificates.importFailed'));
       } else {
@@ -71,10 +86,16 @@ export function CertificateImportForm({ role, token, onImported }: CertificateIm
     }
   };
 
+  const resetForm = (event: FormEvent<HTMLFormElement>) => {
+    clearSensitiveFields(event.currentTarget);
+    setError(null);
+  };
+
   return (
     <form
       className="cert-import"
       onSubmit={(event) => void submit(event)}
+      onReset={resetForm}
       aria-labelledby={`${formId}-heading`}
     >
       <h2 id={`${formId}-heading`} className="cert-section-title">
@@ -122,9 +143,14 @@ export function CertificateImportForm({ role, token, onImported }: CertificateIm
           {error}
         </p>
       ) : null}
-      <button type="submit" className="primary cert-import-submit" disabled={busy}>
-        {busy ? t('certificates.importing') : t('certificates.import')}
-      </button>
+      <div className="cert-import-actions">
+        <button type="submit" className="primary cert-import-submit" disabled={busy}>
+          {busy ? t('certificates.importing') : t('certificates.import')}
+        </button>
+        <button type="reset" className="secondary" disabled={busy}>
+          {t('certificates.importReset')}
+        </button>
+      </div>
     </form>
   );
 }

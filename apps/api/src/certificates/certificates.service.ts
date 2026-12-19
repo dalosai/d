@@ -3,6 +3,7 @@ import {
   Inject,
   Injectable,
   InternalServerErrorException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/sequelize';
@@ -11,6 +12,7 @@ import { Sequelize } from 'sequelize-typescript';
 import {
   CERT_STORES,
   clampPageLimit,
+  normalizeCertificateImportDerBase64,
   type CertStore,
   type CursorPage,
   type ManagedCertificate,
@@ -31,6 +33,8 @@ export interface CertificateActor extends AuditClientContext {
 
 @Injectable()
 export class CertificatesService {
+  private readonly logger = new Logger(CertificatesService.name);
+
   constructor(
     @InjectModel(CertificateMetadata)
     private readonly certificates: typeof CertificateMetadata,
@@ -93,11 +97,14 @@ export class CertificatesService {
     actor: CertificateActor,
     input: { store: CertStore; derBase64: string; password?: string },
   ): Promise<StoredCertificate> {
+    const derBase64 = normalizeCertificateImportDerBase64(input.derBase64);
+    const importPayload = { ...input, derBase64 };
+
     let managed: ManagedCertificate | undefined;
     let stored: CertificateMetadata | undefined;
     let serverError: unknown;
     try {
-      managed = await this.server.importCertificate(input);
+      managed = await this.server.importCertificate(importPayload);
     } catch (error) {
       serverError = error;
     }
@@ -126,7 +133,21 @@ export class CertificatesService {
           { transaction },
         );
       });
-    } catch {
+    } catch (journalError) {
+      if (managed && (await this.shouldCompensateServerImport(managed))) {
+        try {
+          await this.server.deleteCertificate(managed.store, managed.thumbprintSha1);
+        } catch (compensationError) {
+          this.logger.error(
+            `Certificate import compensation failed for ${managed.store}:${managed.thumbprintSha1}`,
+            compensationError instanceof Error ? compensationError.stack : compensationError,
+          );
+        }
+      }
+      this.logger.error(
+        'Certificate import journal write failed',
+        journalError instanceof Error ? journalError.stack : journalError,
+      );
       throw new InternalServerErrorException('Could not record certificate import in the journal');
     }
 
@@ -230,6 +251,22 @@ export class CertificatesService {
     return this.certificates.findOne({
       where: { store, thumbprintSha1: normalizeThumbprint(thumbprintSha1) },
     });
+  }
+
+  private async shouldCompensateServerImport(managed: ManagedCertificate): Promise<boolean> {
+    try {
+      const existing = await this.findStored(managed.store, managed.thumbprintSha1);
+      if (existing) {
+        return false;
+      }
+      return true;
+    } catch (error) {
+      this.logger.error(
+        `Certificate import compensation skipped: could not read prior DB state for ${managed.store}:${managed.thumbprintSha1}`,
+        error instanceof Error ? error.stack : error,
+      );
+      return false;
+    }
   }
 }
 

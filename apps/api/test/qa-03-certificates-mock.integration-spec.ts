@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
-import { CERTIFICATE_IMPORT_CA_FORBIDDEN_CODE } from '@cryptoarm/contracts';
+import {
+  CERTIFICATE_IMPORT_CA_FORBIDDEN_CODE,
+  CERTIFICATE_IMPORT_PAYLOAD_TOO_LARGE_CODE,
+  MAX_CERTIFICATE_IMPORT_DER_BYTES,
+} from '@cryptoarm/contracts';
 import { AUDIT_RECORDER } from '../src/audit/audit-recorder';
 import type { AuditRecorder } from '../src/audit/audit-recorder';
 import { MockServerManagement } from '../src/server-management/mock-server-management';
@@ -79,6 +83,7 @@ describe('[QA-03] certificates on mock ServerManagement against PostgreSQL', () 
         throw new Error('journal unavailable');
       }
     });
+    const deleteSpy = jest.spyOn(server, 'deleteCertificate');
 
     const journalBefore = await httpAgent(app)
       .get('/api/audit-events')
@@ -102,9 +107,52 @@ describe('[QA-03] certificates on mock ServerManagement against PostgreSQL', () 
         .set(bearer(operator))
         .expect(200);
       expect(journalAfter.body.items).toHaveLength(journalBefore.body.items.length);
+      expect(deleteSpy).toHaveBeenCalledWith('MY', thumb);
     } finally {
       recordSpy.mockRestore();
+      deleteSpy.mockRestore();
     }
+  });
+
+  it('does not compensate with delete when journal fails on re-import of an existing certificate', async () => {
+    const operator = await loginAccessToken(app, 'operator@example.com', 'Operator123!');
+    const derBase64 = Buffer.from('qa03-reimport-no-compensation').toString('base64');
+    await httpAgent(app)
+      .post('/api/certificates/import')
+      .set(bearer(operator))
+      .send({ store: 'ROOT', derBase64 })
+      .expect(201);
+
+    const recorder = app.get<AuditRecorder>(AUDIT_RECORDER);
+    const recordSpy = jest.spyOn(recorder, 'record').mockImplementation(async (event) => {
+      if (event.action === 'certificate.import') {
+        throw new Error('journal unavailable');
+      }
+    });
+    const deleteSpy = jest.spyOn(server, 'deleteCertificate');
+
+    try {
+      await httpAgent(app)
+        .post('/api/certificates/import')
+        .set(bearer(operator))
+        .send({ store: 'ROOT', derBase64 })
+        .expect(500);
+      expect(deleteSpy).not.toHaveBeenCalled();
+    } finally {
+      recordSpy.mockRestore();
+      deleteSpy.mockRestore();
+    }
+  });
+
+  it('returns 400 when import payload exceeds the DER size limit', async () => {
+    const operator = await loginAccessToken(app, 'operator@example.com', 'Operator123!');
+    const der = Buffer.alloc(MAX_CERTIFICATE_IMPORT_DER_BYTES + 1, 9);
+    const denied = await httpAgent(app)
+      .post('/api/certificates/import')
+      .set(bearer(operator))
+      .send({ store: 'MY', derBase64: der.toString('base64') })
+      .expect(400);
+    expect(denied.body.code).toBe(CERTIFICATE_IMPORT_PAYLOAD_TOO_LARGE_CODE);
   });
 
   it('returns 403 for operator CA import without calling mock importCertificate', async () => {

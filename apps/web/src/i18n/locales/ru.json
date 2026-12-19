@@ -50,6 +50,11 @@
     "importPassword": "Пароль PFX (необязательно)",
     "importPickFile": "Выберите файл сертификата",
     "importFailed": "Не удалось импортировать сертификат",
+    "importFileTooLarge": "Файл превышает лимит {{maxKb}} КБ",
+    "importReset": "Сбросить",
+    "filterStore": "Фильтр по хранилищу",
+    "filterStoreAll": "Все",
+    "filtersLegend": "Фильтры списка сертификатов",
     "store": "Хранилище",
     "stores": {
       "ROOT": "Корневое (ROOT)",

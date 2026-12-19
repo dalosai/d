@@ -23,6 +23,7 @@ import { PermissionsGuard } from '../auth/permissions.guard';
 import { RequirePermission } from '../auth/require-permission.decorator';
 import type { AccessTokenPayload } from '../auth/auth.types';
 import { auditContextFromRequest } from '../audit/audit-request-context';
+import { assertCertificateImportDerBase64WithinLimit } from './certificate-import.validation';
 import { CertificatesService, parseStoreParam, parseThumbprintParam } from './certificates.service';
 import type { Request } from 'express';
 
@@ -62,6 +63,7 @@ export class CertificatesController {
           message: 'Certificate import into this store is not allowed',
         });
       }
+      assertCertificateImportDerBase64WithinLimit(parsed.derBase64);
       return this.certificates.importCertificate(actorFrom(request), {
         store: parsed.store,
         derBase64: parsed.derBase64,

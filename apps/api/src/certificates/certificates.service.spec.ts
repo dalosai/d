@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { BadGatewayException } from '@nestjs/common';
 import { getConnectionToken, getModelToken } from '@nestjs/sequelize';
 import { Op } from 'sequelize';
@@ -49,6 +50,7 @@ describe('CertificatesService', () => {
     record.mockReset();
     transaction.mockReset();
     transaction.mockImplementation(async (callback: (t: object) => Promise<void>) => callback({}));
+    findOne.mockResolvedValue(null);
 
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -170,6 +172,75 @@ describe('CertificatesService', () => {
       expect.objectContaining({ action: 'certificate.import' }),
       expect.any(Object),
     );
+  });
+
+  it('skips compensation on PFX re-import when DB already has the server certificate thumbprint', async () => {
+    const pfxPayloadBase64 = Buffer.from('pfx-container-payload').toString('base64');
+    const payloadSha1 = createHash('sha1').update('pfx-container-payload').digest('hex');
+    const certificateThumbprint = 'deadbeefcafe0001';
+    expect(certificateThumbprint).not.toBe(payloadSha1);
+
+    importCertificate.mockResolvedValue({
+      ...sample,
+      store: 'MY',
+      thumbprintSha1: certificateThumbprint,
+      thumbprintSha256: 'bb22',
+      hasPrivateKey: true,
+    });
+    findOne.mockResolvedValue({
+      store: 'MY',
+      thumbprintSha1: certificateThumbprint,
+      revokedAt: null,
+    });
+    record.mockRejectedValue(new Error('journal unavailable'));
+
+    await expect(
+      service.importCertificate(actor, {
+        store: 'MY',
+        derBase64: pfxPayloadBase64,
+        password: 'pfx-secret',
+      }),
+    ).rejects.toThrow('Could not record certificate import in the journal');
+
+    expect(findOne).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { store: 'MY', thumbprintSha1: certificateThumbprint },
+      }),
+    );
+    expect(deleteCertificate).not.toHaveBeenCalled();
+    expect(exportCertificate).not.toHaveBeenCalled();
+  });
+
+  it('skips compensation when the prior DB lookup fails', async () => {
+    importCertificate.mockResolvedValue({
+      ...sample,
+      thumbprintSha1: 'aa11',
+      thumbprintSha256: 'bb22',
+    });
+    findOne.mockRejectedValue(new Error('db unavailable'));
+    record.mockRejectedValue(new Error('journal unavailable'));
+
+    await expect(
+      service.importCertificate(actor, { store: 'MY', derBase64: 'AQID' }),
+    ).rejects.toThrow('Could not record certificate import in the journal');
+
+    expect(deleteCertificate).not.toHaveBeenCalled();
+  });
+
+  it('compensates on the server when the journal write fails after import', async () => {
+    importCertificate.mockResolvedValue({
+      ...sample,
+      thumbprintSha1: 'aa11',
+      thumbprintSha256: 'bb22',
+    });
+    record.mockRejectedValue(new Error('journal unavailable'));
+
+    await expect(
+      service.importCertificate(actor, { store: 'MY', derBase64: 'AQID' }),
+    ).rejects.toThrow('Could not record certificate import in the journal');
+
+    expect(deleteCertificate).toHaveBeenCalledWith('MY', 'aa11');
+    expect(upsert).toHaveBeenCalled();
   });
 
   it('writes a failed import journal row and rethrows upstream errors', async () => {
