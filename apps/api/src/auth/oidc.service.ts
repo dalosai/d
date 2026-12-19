@@ -3,7 +3,9 @@ import { Injectable, NotImplementedException, UnauthorizedException } from '@nes
 import { JwtService } from '@nestjs/jwt';
 import { resolveOidcRole, type Role } from '@cryptoarm/contracts';
 import { z } from 'zod';
+import { auditContextFromRequest } from '../audit/audit-request-context';
 import { AppConfigService } from '../config/app-config.service';
+import type { Request } from 'express';
 import { splitList } from '../config/env';
 import { AuthService, type IssuedSession } from './auth.service';
 import { OidcClient } from './oidc.client';
@@ -51,6 +53,7 @@ export class OidcService {
     code: string | undefined,
     state: string | undefined,
     transactionToken: string | undefined,
+    request: Request,
   ): Promise<IssuedSession> {
     const env = this.requireClient();
     if (!code || !state || !transactionToken) {
@@ -92,11 +95,14 @@ export class OidcService {
     if (!subject || !email.success) {
       throw new UnauthorizedException();
     }
-    return this.auth.loginWithOidcIdentity({
-      subject,
-      email: email.data,
-      role,
-    });
+    return this.auth.loginWithOidcIdentity(
+      {
+        subject,
+        email: email.data,
+        role,
+      },
+      auditContextFromRequest(request),
+    );
   }
 
   private async readTransaction(token: string, state: string): Promise<OidcTransaction> {

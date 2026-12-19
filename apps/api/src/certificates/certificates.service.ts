@@ -18,12 +18,13 @@ import {
   type StoredCertificate,
 } from '@cryptoarm/contracts';
 import { resolveCertificateStatus } from './certificate-expiry';
+import { auditClientFields, type AuditClientContext } from '../audit/audit-request-context';
 import { AUDIT_RECORDER, type AuditRecorder } from '../audit/audit-recorder';
 import { CertificateMetadata } from '../database/models/certificate-metadata.model';
 import { managedCertificateSchema } from '../server-management/managed-certificate.schema';
 import { SERVER_MANAGEMENT } from '../server-management/server-management.tokens';
 
-export interface CertificateActor {
+export interface CertificateActor extends AuditClientContext {
   actorUserId: string;
   actorEmail: string;
 }
@@ -120,6 +121,7 @@ export class CertificatesService {
               store: input.store,
               reason: importFailureReason(serverError),
             },
+            ...auditClientFields(actor),
           },
           { transaction },
         );
@@ -167,6 +169,7 @@ export class CertificatesService {
           objectType: 'certificate',
           objectId: `${store}:${thumb}`,
           metadata: certificateMetadata(row),
+          ...auditClientFields(actor),
         },
         { transaction },
       );
@@ -198,6 +201,7 @@ export class CertificatesService {
           objectType: 'certificate',
           objectId: `${store}:${thumb}`,
           metadata: certificateMetadata(row),
+          ...auditClientFields(actor),
         },
         { transaction },
       );
@@ -253,6 +257,7 @@ function importAuditEvent(
       serial: managed.serial,
       thumbprintSha1: managed.thumbprintSha1,
     },
+    ...auditClientFields(actor),
   };
 }
 

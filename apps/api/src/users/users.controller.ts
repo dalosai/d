@@ -16,6 +16,7 @@ import type { AccessTokenPayload } from '../auth/auth.types';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/permissions.guard';
 import { RequirePermission } from '../auth/require-permission.decorator';
+import { auditContextFromRequest } from '../audit/audit-request-context';
 import { UsersService } from './users.service';
 
 type AuthedRequest = Request & { user: AccessTokenPayload };
@@ -47,6 +48,7 @@ export class UsersController {
       return this.users.update(id, updateConsoleUserSchema.parse(body), {
         actorUserId: request.user.sub,
         actorEmail: request.user.email,
+        ...auditContextFromRequest(request),
       });
     } catch (error) {
       if (error instanceof ZodError) {

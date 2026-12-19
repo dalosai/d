@@ -8,6 +8,8 @@ export interface AuditHashPayload {
   objectType: string | null;
   objectId: string | null;
   metadata: Record<string, unknown>;
+  ip: string | null;
+  userAgent: string | null;
 }
 
 function canonicalize(value: unknown): unknown {
@@ -30,6 +32,13 @@ export function canonicalJsonStringify(value: unknown): string {
   return JSON.stringify(canonicalize(value));
 }
 
+export type AuditHashBodyPayload = Omit<AuditHashPayload, 'ip' | 'userAgent'>;
+
+function digest(canonical: string): string {
+  return createHash('sha256').update(canonical, 'utf8').digest('hex');
+}
+
+/** Current hash format: canonical JSON including ip and userAgent. */
 export function computeAuditHash(prevHash: string | null, payload: AuditHashPayload): string {
   const canonical = canonicalJsonStringify({
     prevHash,
@@ -40,6 +49,93 @@ export function computeAuditHash(prevHash: string | null, payload: AuditHashPayl
     objectType: payload.objectType,
     objectId: payload.objectId,
     metadata: payload.metadata,
+    ip: payload.ip,
+    userAgent: payload.userAgent,
   });
-  return createHash('sha256').update(canonical, 'utf8').digest('hex');
+  return digest(canonical);
+}
+
+/** Rows before ip/userAgent were part of the chain (canonical metadata). */
+export function computeAuditHashLegacyCanonical(
+  prevHash: string | null,
+  payload: AuditHashBodyPayload,
+): string {
+  const canonical = canonicalJsonStringify({
+    prevHash,
+    occurredAt: payload.occurredAt,
+    actorUserId: payload.actorUserId,
+    actorEmail: payload.actorEmail,
+    action: payload.action,
+    objectType: payload.objectType,
+    objectId: payload.objectId,
+    metadata: payload.metadata,
+  });
+  return digest(canonical);
+}
+
+/** Earliest journal rows used plain JSON.stringify for metadata key order. */
+export function computeAuditHashLegacyRaw(
+  prevHash: string | null,
+  payload: AuditHashBodyPayload,
+): string {
+  const raw = JSON.stringify({
+    prevHash,
+    occurredAt: payload.occurredAt,
+    actorUserId: payload.actorUserId,
+    actorEmail: payload.actorEmail,
+    action: payload.action,
+    objectType: payload.objectType,
+    objectId: payload.objectId,
+    metadata: payload.metadata,
+  });
+  return digest(raw);
+}
+
+export function hashPayloadFromRow(row: {
+  occurredAt: Date;
+  actorUserId: string | null;
+  actorEmail: string | null;
+  action: string;
+  objectType: string | null;
+  objectId: string | null;
+  metadata: Record<string, unknown>;
+  ip: string | null;
+  userAgent: string | null;
+}): AuditHashPayload {
+  return {
+    occurredAt: row.occurredAt.toISOString(),
+    actorUserId: row.actorUserId,
+    actorEmail: row.actorEmail,
+    action: row.action,
+    objectType: row.objectType,
+    objectId: row.objectId,
+    metadata: { ...row.metadata },
+    ip: row.ip,
+    userAgent: row.userAgent,
+  };
+}
+
+export function hashBodyFromPayload(payload: AuditHashPayload): AuditHashBodyPayload {
+  return {
+    occurredAt: payload.occurredAt,
+    actorUserId: payload.actorUserId,
+    actorEmail: payload.actorEmail,
+    action: payload.action,
+    objectType: payload.objectType,
+    objectId: payload.objectId,
+    metadata: payload.metadata,
+  };
+}
+
+export function storedHashMatchesRow(
+  storedHash: string,
+  prevHash: string | null,
+  payload: AuditHashPayload,
+): boolean {
+  const body = hashBodyFromPayload(payload);
+  return (
+    storedHash === computeAuditHash(prevHash, payload) ||
+    storedHash === computeAuditHashLegacyCanonical(prevHash, body) ||
+    storedHash === computeAuditHashLegacyRaw(prevHash, body)
+  );
 }

@@ -4,7 +4,14 @@ import { JwtService } from '@nestjs/jwt';
 import type { AppConfigService } from '../config/app-config.service';
 import type { AuthService } from './auth.service';
 import type { OidcClient, OidcDiscovery } from './oidc.client';
+import type { Request } from 'express';
 import { OidcService } from './oidc.service';
+
+const httpRequest = {
+  headers: { 'user-agent': 'OidcSpec/1.0', 'x-forwarded-for': '203.0.113.44' },
+  ip: '127.0.0.1',
+  socket: { remoteAddress: '127.0.0.1' },
+} as Request;
 
 const discovery: OidcDiscovery = {
   issuer: 'https://id.example',
@@ -89,13 +96,16 @@ describe('OidcService', () => {
       nonce: 'no',
       permissions: ['operator', 'System-Admin'],
     });
-    const session = await service.complete('code', 'st', 'txn-token');
+    const session = await service.complete('code', 'st', 'txn-token', httpRequest);
     expect(session.body.accessToken).toBe('access');
-    expect(auth.loginWithOidcIdentity).toHaveBeenCalledWith({
-      subject: 'user-sub',
-      email: 'Person@Example.com',
-      role: 'ADMIN',
-    });
+    expect(auth.loginWithOidcIdentity).toHaveBeenCalledWith(
+      {
+        subject: 'user-sub',
+        email: 'Person@Example.com',
+        role: 'ADMIN',
+      },
+      { ip: '203.0.113.44', userAgent: 'OidcSpec/1.0' },
+    );
     expect(client.exchangeCode).toHaveBeenCalledWith(
       expect.objectContaining({ tokenEndpoint: discovery.token_endpoint, codeVerifier: 'ver' }),
     );
@@ -108,7 +118,7 @@ describe('OidcService', () => {
       nonce: 'no',
       permissions: ['guest'],
     });
-    await expect(service.complete('code', 'st', 'txn-token')).rejects.toBeInstanceOf(
+    await expect(service.complete('code', 'st', 'txn-token', httpRequest)).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
     expect(auth.loginWithOidcIdentity).not.toHaveBeenCalled();
@@ -122,7 +132,7 @@ describe('OidcService', () => {
       nonce: 'no',
       permissions: ['system-admin'],
     });
-    await expect(service.complete('code', 'st', 'txn-token')).rejects.toBeInstanceOf(
+    await expect(service.complete('code', 'st', 'txn-token', httpRequest)).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
     expect(auth.loginWithOidcIdentity).not.toHaveBeenCalled();

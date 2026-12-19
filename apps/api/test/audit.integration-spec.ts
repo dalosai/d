@@ -8,7 +8,9 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { JOURNAL_EXPORT_MAX_ROWS } from '../src/audit/audit-export-config';
 import { AUDIT_RECORDER } from '../src/audit/audit-recorder';
+import { computeAuditHashLegacyCanonical } from '../src/audit/audit-hash';
 import { AuditService } from '../src/audit/audit.service';
+import { AuditEvent } from '../src/database/models/audit-event.model';
 import { AppConfigService } from '../src/config/app-config.service';
 import { configureApp } from '../src/configure-app';
 import { createSequelize, runMigrations } from '../src/database/migrator';
@@ -106,6 +108,42 @@ describe('immutable journal', () => {
       const cur = journal.body.items[i].occurredAt as string;
       expect(prev >= cur).toBe(true);
     }
+  });
+
+  it('verifies legacy rows signed without ip in the hash payload', async () => {
+    const events = app.get<typeof AuditEvent>(getModelToken(AuditEvent));
+    const tail = await events.findOne({
+      order: [
+        ['occurredAt', 'DESC'],
+        ['id', 'DESC'],
+      ],
+    });
+    const prevHash = tail?.hash ?? null;
+    const occurredAt = new Date('2031-06-01T00:00:00.000Z');
+    const body = {
+      occurredAt: occurredAt.toISOString(),
+      actorUserId: null,
+      actorEmail: 'legacy@example.com',
+      action: 'test.legacy.hash',
+      objectType: 'demo',
+      objectId: 'legacy-1',
+      metadata: { note: 'pre-ip' },
+    };
+    const hash = computeAuditHashLegacyCanonical(prevHash, body);
+    await events.create({
+      occurredAt,
+      actorUserId: body.actorUserId,
+      actorEmail: body.actorEmail,
+      action: body.action,
+      objectType: body.objectType,
+      objectId: body.objectId,
+      metadata: body.metadata,
+      ip: null,
+      userAgent: null,
+      prevHash,
+      hash,
+    });
+    await expect(app.get(AuditService).verifyHashChain()).resolves.toEqual({ ok: true });
   });
 
   it('verifies the hash chain after jsonb reorders metadata keys', async () => {
