@@ -55,7 +55,13 @@ describe('ServerEventIngestService', () => {
         .mockResolvedValueOnce(false)
         .mockResolvedValueOnce(true),
     };
-    const service = new ServerEventIngestService(audit as never);
+    const transaction = { id: 'tx-1' };
+    const sequelize = {
+      transaction: jest.fn(async (fn: (tx: typeof transaction) => Promise<unknown>) =>
+        fn(transaction),
+      ),
+    };
+    const service = new ServerEventIngestService(audit as never, sequelize as never);
     const result = await service.ingest([
       sample,
       { ...sample, id: 'evt-002', kind: 'verify', message: 'ok' },
@@ -63,5 +69,41 @@ describe('ServerEventIngestService', () => {
     ]);
     expect(result).toEqual({ accepted: 2 });
     expect(audit.recordIfAbsent).toHaveBeenCalledTimes(3);
+    for (const call of audit.recordIfAbsent.mock.calls) {
+      expect(call[1]).toEqual({ transaction });
+    }
+  });
+
+  it('rejects ingest before opening a transaction when journal metadata is too large', async () => {
+    const audit = { recordIfAbsent: jest.fn() };
+    const sequelize = { transaction: jest.fn() };
+    const service = new ServerEventIngestService(audit as never, sequelize as never);
+    const huge = {
+      ...sample,
+      metadata: { blob: 'x'.repeat(20_000) },
+    };
+    await expect(service.ingest([huge])).rejects.toThrow('Bad Request');
+    expect(sequelize.transaction).not.toHaveBeenCalled();
+    expect(audit.recordIfAbsent).not.toHaveBeenCalled();
+  });
+
+  it('aborts the transaction when a journal append fails mid-batch', async () => {
+    const transaction = { id: 'tx-rollback' };
+    const audit = {
+      recordIfAbsent: jest
+        .fn()
+        .mockResolvedValueOnce(true)
+        .mockRejectedValueOnce(new Error('append failed')),
+    };
+    const sequelize = {
+      transaction: jest.fn(async (fn: (tx: typeof transaction) => Promise<unknown>) =>
+        fn(transaction),
+      ),
+    };
+    const service = new ServerEventIngestService(audit as never, sequelize as never);
+    await expect(
+      service.ingest([sample, { ...sample, id: 'evt-002', kind: 'verify', message: 'ok' }]),
+    ).rejects.toThrow('append failed');
+    expect(audit.recordIfAbsent).toHaveBeenCalledTimes(2);
   });
 });
