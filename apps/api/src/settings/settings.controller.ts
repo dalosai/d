@@ -15,6 +15,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/permissions.guard';
 import { RequirePermission } from '../auth/require-permission.decorator';
 import type { AccessTokenPayload } from '../auth/auth.types';
+import { auditContextFromRequest } from '../audit/audit-request-context';
 import {
   SettingsService,
   type SettingHistoryItem,
@@ -70,6 +71,7 @@ export class SettingsController {
       return this.settings.write(parsed.key, parsed.value, {
         actorUserId: request.user.sub,
         actorEmail: request.user.email,
+        ...auditContextFromRequest(request),
       });
     } catch (error) {
       if (error instanceof ZodError) {

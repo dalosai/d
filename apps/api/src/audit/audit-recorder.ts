@@ -11,6 +11,8 @@ export interface AuditEventInput {
   objectType?: string | null;
   objectId?: string | null;
   metadata?: Readonly<Record<string, unknown>>;
+  ip?: string | null;
+  userAgent?: string | null;
   /** When omitted, the writer stamps `new Date()` at append time. */
   occurredAt?: Date;
 }

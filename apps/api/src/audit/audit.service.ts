@@ -3,7 +3,8 @@ import { InjectModel } from '@nestjs/sequelize';
 import { clampPageLimit, type CursorPage } from '@cryptoarm/contracts';
 import { AuditEvent } from '../database/models/audit-event.model';
 import { auditCsvHeader, auditEventToCsvRow } from './audit-csv';
-import { computeAuditHash } from './audit-hash';
+import { hashPayloadFromRow, storedHashMatchesRow } from './audit-hash';
+import { auditClientFields, type AuditClientContext } from './audit-request-context';
 import {
   journalExportWhere,
   journalListWhere,
@@ -26,7 +27,7 @@ export interface AuditListItem {
 
 export type AuditChainVerification = { ok: true } | { ok: false; reason: string; eventId: string };
 
-export interface JournalExportActor {
+export interface JournalExportActor extends AuditClientContext {
   actorUserId: string;
   actorEmail: string;
 }
@@ -135,6 +136,7 @@ export class AuditService {
       action: 'journal.export',
       actorUserId: actor.actorUserId,
       actorEmail: actor.actorEmail,
+      ...auditClientFields(actor),
       metadata: {
         rowCount: written,
         filters: exportFilterMetadata(filters),
@@ -168,16 +170,8 @@ export class AuditService {
       if (row.prevHash !== prevHash) {
         return { ok: false, reason: 'prev_hash mismatch', eventId: row.id };
       }
-      const expected = computeAuditHash(prevHash, {
-        occurredAt: row.occurredAt.toISOString(),
-        actorUserId: row.actorUserId,
-        actorEmail: row.actorEmail,
-        action: row.action,
-        objectType: row.objectType,
-        objectId: row.objectId,
-        metadata: { ...row.metadata },
-      });
-      if (row.hash !== expected) {
+      const payload = hashPayloadFromRow(row);
+      if (!row.hash || !storedHashMatchesRow(row.hash, prevHash, payload)) {
         return { ok: false, reason: 'hash mismatch', eventId: row.id };
       }
       prevHash = row.hash;

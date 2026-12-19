@@ -1,5 +1,5 @@
 import type { AuditEvent } from '../database/models/audit-event.model';
-import { computeAuditHash } from './audit-hash';
+import { computeAuditHash, computeAuditHashLegacyCanonical } from './audit-hash';
 import { AuditService } from './audit.service';
 
 describe('AuditService', () => {
@@ -69,6 +69,8 @@ describe('AuditService', () => {
       objectType: 'user',
       objectId: 'user-1',
       metadata: {},
+      ip: '198.51.100.1',
+      userAgent: 'UnitTest/1.0',
     };
     const hash = computeAuditHash(null, payload);
     rows.push({
@@ -80,6 +82,8 @@ describe('AuditService', () => {
       objectType: payload.objectType,
       objectId: payload.objectId,
       metadata: payload.metadata,
+      ip: payload.ip,
+      userAgent: payload.userAgent,
       prevHash: null,
       hash,
     });
@@ -87,6 +91,73 @@ describe('AuditService', () => {
     await expect(service.verifyHashChain()).resolves.toEqual({ ok: true });
 
     rows[0]!.hash = 'tampered';
+    await expect(service.verifyHashChain()).resolves.toMatchObject({
+      ok: false,
+      reason: 'hash mismatch',
+    });
+  });
+
+  it('fails verifyHashChain when a legacy hash row has non-null ip or user agent', async () => {
+    const occurredAt = new Date('2026-01-03T12:00:00.000Z');
+    const body = {
+      occurredAt: occurredAt.toISOString(),
+      actorUserId: null,
+      actorEmail: 'legacy@example.com',
+      action: 'test.legacy.ip',
+      objectType: null,
+      objectId: null,
+      metadata: {},
+    };
+    const hash = computeAuditHashLegacyCanonical(null, body);
+    rows.push({
+      id: '00000000-0000-4000-8000-000000000012',
+      occurredAt,
+      actorUserId: body.actorUserId,
+      actorEmail: body.actorEmail,
+      action: body.action,
+      objectType: body.objectType,
+      objectId: body.objectId,
+      metadata: body.metadata,
+      ip: '198.51.100.50',
+      userAgent: null,
+      prevHash: null,
+      hash,
+    });
+    await expect(service.verifyHashChain()).resolves.toMatchObject({
+      ok: false,
+      reason: 'hash mismatch',
+    });
+  });
+
+  it('detects tampered ip on a row signed with the current hash format', async () => {
+    const occurredAt = new Date('2026-01-02T12:00:00.000Z');
+    const payload = {
+      occurredAt: occurredAt.toISOString(),
+      actorUserId: 'user-1',
+      actorEmail: 'u@example.com',
+      action: 'auth.logout',
+      objectType: 'user',
+      objectId: 'user-1',
+      metadata: {},
+      ip: '203.0.113.5',
+      userAgent: 'Agent/2',
+    };
+    const hash = computeAuditHash(null, payload);
+    rows.push({
+      id: '00000000-0000-4000-8000-000000000011',
+      occurredAt,
+      actorUserId: payload.actorUserId,
+      actorEmail: payload.actorEmail,
+      action: payload.action,
+      objectType: payload.objectType,
+      objectId: payload.objectId,
+      metadata: payload.metadata,
+      ip: payload.ip,
+      userAgent: payload.userAgent,
+      prevHash: null,
+      hash,
+    });
+    rows[0]!.ip = '203.0.113.6';
     await expect(service.verifyHashChain()).resolves.toMatchObject({
       ok: false,
       reason: 'hash mismatch',

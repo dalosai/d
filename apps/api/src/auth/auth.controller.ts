@@ -19,6 +19,7 @@ import {
 } from '@cryptoarm/contracts';
 import type { Request, Response } from 'express';
 import { ZodError, type ZodType } from 'zod';
+import { auditContextFromRequest } from '../audit/audit-request-context';
 import { AppConfigService } from '../config/app-config.service';
 import { AuthService } from './auth.service';
 import type { AccessTokenPayload } from './auth.types';
@@ -65,10 +66,15 @@ export class AuthController {
   @Post('login')
   async login(
     @Body() body: unknown,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<LoginResponse> {
     const parsed = parseBody(loginRequestSchema, body);
-    const session = await this.auth.login(parsed.email, parsed.password);
+    const session = await this.auth.login(
+      parsed.email,
+      parsed.password,
+      auditContextFromRequest(request),
+    );
     this.writeRefreshCookie(response, session.refreshToken);
     return session.body;
   }
@@ -97,7 +103,10 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
-    await this.auth.logout(readCookie(request.headers.cookie, REFRESH_COOKIE_NAME));
+    await this.auth.logout(
+      readCookie(request.headers.cookie, REFRESH_COOKIE_NAME),
+      auditContextFromRequest(request),
+    );
     this.clearRefreshCookie(response);
   }
 
@@ -110,7 +119,12 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<{ changed: true }> {
     const parsed = parseBody(changePasswordRequestSchema, body);
-    await this.auth.changePassword(request.user.sub, parsed.currentPassword, parsed.newPassword);
+    await this.auth.changePassword(
+      request.user.sub,
+      parsed.currentPassword,
+      parsed.newPassword,
+      auditContextFromRequest(request),
+    );
     this.clearRefreshCookie(response);
     return { changed: true };
   }
@@ -138,6 +152,7 @@ export class AuthController {
       firstQuery(code),
       firstQuery(state),
       readCookie(request.headers.cookie, OIDC_TXN_COOKIE),
+      request,
     );
     this.writeRefreshCookie(response, session.refreshToken);
     return session.body;

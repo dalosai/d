@@ -70,8 +70,18 @@ describe('AuthService', () => {
   };
 
   const refreshTokens = {
-    findOne: jest.fn(async ({ where }: { where: { tokenHash?: string } }) => {
-      return where.tokenHash ? (tokens.get(where.tokenHash) ?? null) : null;
+    findOne: jest.fn(async ({ where }: { where: { tokenHash?: string; revokedAt?: null } }) => {
+      if (!where.tokenHash) {
+        return null;
+      }
+      const row = tokens.get(where.tokenHash) ?? null;
+      if (!row) {
+        return null;
+      }
+      if (where.revokedAt === null && row.revokedAt) {
+        return null;
+      }
+      return row;
     }),
     findByPk: jest.fn(async (id: string) => {
       for (const row of tokens.values()) {
@@ -118,8 +128,20 @@ describe('AuthService', () => {
 
   const sequelize = {
     transaction: jest.fn(
-      async <T>(work: (transaction: { LOCK: { UPDATE: string } }) => Promise<T>) =>
-        work({ LOCK: { UPDATE: 'UPDATE' } }),
+      async <T>(work: (transaction: { LOCK: { UPDATE: string } }) => Promise<T>) => {
+        const snapshot = new Map(
+          Array.from(tokens.entries()).map(([key, row]) => [key, { ...row }]),
+        );
+        try {
+          return await work({ LOCK: { UPDATE: 'UPDATE' } });
+        } catch (error) {
+          tokens.clear();
+          for (const [key, row] of snapshot) {
+            tokens.set(key, { ...row, save: async () => row });
+          }
+          throw error;
+        }
+      },
     ),
   };
 
@@ -244,6 +266,54 @@ describe('AuthService', () => {
     expect(row?.revokedAt).toBeNull();
   });
 
+  it('records ip and userAgent on login and logout', async () => {
+    const ctx = { ip: '198.51.100.44', userAgent: 'AuthSpec/1.0' };
+    const session = await service.login('admin@example.com', 'ChangeMe123!', ctx);
+    expect(events.at(-1)).toMatchObject({
+      action: 'auth.login',
+      ip: '198.51.100.44',
+      userAgent: 'AuthSpec/1.0',
+    });
+    events.length = 0;
+    await service.logout(session.refreshToken, ctx);
+    expect(events[0]).toMatchObject({
+      action: 'auth.logout',
+      ip: '198.51.100.44',
+      userAgent: 'AuthSpec/1.0',
+    });
+  });
+
+  it('rolls back the refresh token when the journal write fails on login', async () => {
+    const record = audit.record as jest.Mock;
+    const impl = record.getMockImplementation();
+    record.mockImplementationOnce(async () => {
+      throw new Error('journal unavailable');
+    });
+    try {
+      await expect(
+        service.login('admin@example.com', 'ChangeMe123!', { ip: '127.0.0.1' }),
+      ).rejects.toThrow('journal unavailable');
+      expect(tokens.size).toBe(0);
+    } finally {
+      record.mockImplementation(impl!);
+    }
+  });
+
+  it('rolls back logout when the journal write fails', async () => {
+    const session = await service.login('admin@example.com', 'ChangeMe123!');
+    const record = audit.record as jest.Mock;
+    const impl = record.getMockImplementation();
+    record.mockImplementationOnce(async () => {
+      throw new Error('journal unavailable');
+    });
+    try {
+      await expect(service.logout(session.refreshToken)).rejects.toThrow('journal unavailable');
+      expect(tokens.get(hashRefreshToken(session.refreshToken))?.revokedAt).toBeNull();
+    } finally {
+      record.mockImplementation(impl!);
+    }
+  });
+
   it('logout revokes the presented refresh token', async () => {
     const session = await service.login('admin@example.com', 'ChangeMe123!');
     events.length = 0;
@@ -274,14 +344,14 @@ describe('AuthService', () => {
     events.length = 0;
     await service.changePassword(user!.id, 'ChangeMe123!', 'NewPassword9!');
     expect(events).toEqual([
-      {
+      expect.objectContaining({
         action: 'auth.password_changed',
         actorUserId: user!.id,
         actorEmail: 'admin@example.com',
         objectType: 'user',
         objectId: user!.id,
         metadata: {},
-      },
+      }),
     ]);
     expect(JSON.stringify(events)).not.toContain('ChangeMe123!');
     expect(JSON.stringify(events)).not.toContain('NewPassword9!');

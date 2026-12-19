@@ -22,6 +22,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/permissions.guard';
 import { RequirePermission } from '../auth/require-permission.decorator';
 import type { AccessTokenPayload } from '../auth/auth.types';
+import { auditContextFromRequest } from '../audit/audit-request-context';
 import { CertificatesService, parseStoreParam, parseThumbprintParam } from './certificates.service';
 import type { Request } from 'express';
 
@@ -130,5 +131,6 @@ function actorFrom(request: AuthedRequest) {
   return {
     actorUserId: request.user.sub,
     actorEmail: request.user.email,
+    ...auditContextFromRequest(request),
   };
 }

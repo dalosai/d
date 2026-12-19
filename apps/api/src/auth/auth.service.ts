@@ -5,6 +5,7 @@ import * as argon2 from 'argon2';
 import { Transaction } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import type { AuthUser, LoginResponse, Role } from '@cryptoarm/contracts';
+import { auditClientFields, type AuditClientContext } from '../audit/audit-request-context';
 import { AUDIT_RECORDER, type AuditRecorder } from '../audit/audit-recorder';
 import { AppConfigService } from '../config/app-config.service';
 import { RefreshToken } from '../database/models/refresh-token.model';
@@ -55,7 +56,11 @@ export class AuthService implements OnModuleInit {
     this.logger.log(`Bootstrap admin created for ${email}`);
   }
 
-  async login(email: string, password: string): Promise<IssuedSession> {
+  async login(
+    email: string,
+    password: string,
+    client: AuditClientContext = {},
+  ): Promise<IssuedSession> {
     const normalized = email.toLowerCase();
     const user = await this.users.findOne({ where: { email: normalized } });
     const hash = user?.passwordHash ?? this.dummyHash;
@@ -66,26 +71,36 @@ export class AuthService implements OnModuleInit {
         actorUserId: user?.id ?? null,
         actorEmail: normalized,
         metadata: {},
+        ...auditClientFields(client),
       });
       throw new UnauthorizedException('Invalid credentials');
     }
-    const session = await this.issue(user);
-    await this.audit.record({
-      action: 'auth.login',
-      actorUserId: user.id,
-      actorEmail: user.email,
-      objectType: 'user',
-      objectId: user.id,
-      metadata: {},
+    return this.sequelize.transaction(async (transaction) => {
+      const session = await this.issue(user, transaction);
+      await this.audit.record(
+        {
+          action: 'auth.login',
+          actorUserId: user.id,
+          actorEmail: user.email,
+          objectType: 'user',
+          objectId: user.id,
+          metadata: {},
+          ...auditClientFields(client),
+        },
+        { transaction },
+      );
+      return session;
     });
-    return session;
   }
 
-  async loginWithOidcIdentity(input: {
-    subject: string;
-    email: string;
-    role: Role;
-  }): Promise<IssuedSession> {
+  async loginWithOidcIdentity(
+    input: {
+      subject: string;
+      email: string;
+      role: Role;
+    },
+    client: AuditClientContext = {},
+  ): Promise<IssuedSession> {
     const email = input.email.toLowerCase();
     const existing = await this.users.findOne({ where: { externalSubject: input.subject } });
     if (!existing) {
@@ -102,16 +117,22 @@ export class AuthService implements OnModuleInit {
         role: input.role,
         externalSubject: input.subject,
       });
-      const session = await this.issue(created);
-      await this.audit.record({
-        action: 'auth.login',
-        actorUserId: created.id,
-        actorEmail: created.email,
-        objectType: 'user',
-        objectId: created.id,
-        metadata: { provider: 'oidc' },
+      return this.sequelize.transaction(async (transaction) => {
+        const session = await this.issue(created, transaction);
+        await this.audit.record(
+          {
+            action: 'auth.login',
+            actorUserId: created.id,
+            actorEmail: created.email,
+            objectType: 'user',
+            objectId: created.id,
+            metadata: { provider: 'oidc' },
+            ...auditClientFields(client),
+          },
+          { transaction },
+        );
+        return session;
       });
-      return session;
     }
     if (existing.disabledAt) {
       throw new UnauthorizedException();
@@ -125,16 +146,22 @@ export class AuthService implements OnModuleInit {
       existing.email = email;
     }
     await existing.save();
-    const session = await this.issue(existing);
-    await this.audit.record({
-      action: 'auth.login',
-      actorUserId: existing.id,
-      actorEmail: existing.email,
-      objectType: 'user',
-      objectId: existing.id,
-      metadata: { provider: 'oidc' },
+    return this.sequelize.transaction(async (transaction) => {
+      const session = await this.issue(existing, transaction);
+      await this.audit.record(
+        {
+          action: 'auth.login',
+          actorUserId: existing.id,
+          actorEmail: existing.email,
+          objectType: 'user',
+          objectId: existing.id,
+          metadata: { provider: 'oidc' },
+          ...auditClientFields(client),
+        },
+        { transaction },
+      );
+      return session;
     });
-    return session;
   }
 
   async refresh(rawToken: string | undefined): Promise<IssuedSession> {
@@ -176,33 +203,43 @@ export class AuthService implements OnModuleInit {
     return session;
   }
 
-  async logout(rawToken: string | undefined): Promise<void> {
+  async logout(rawToken: string | undefined, client: AuditClientContext = {}): Promise<void> {
     if (!rawToken) {
       return;
     }
     const tokenHash = hashRefreshToken(rawToken);
-    const row = await this.refreshTokens.findOne({ where: { tokenHash, revokedAt: null } });
-    await this.refreshTokens.update(
-      { revokedAt: new Date() },
-      { where: { tokenHash, revokedAt: null } },
-    );
-    if (row) {
-      const user = await this.users.findByPk(row.userId);
-      await this.audit.record({
-        action: 'auth.logout',
-        actorUserId: user?.id ?? null,
-        actorEmail: user?.email ?? null,
-        objectType: 'user',
-        objectId: user?.id ?? null,
-        metadata: {},
+    await this.sequelize.transaction(async (transaction) => {
+      const row = await this.refreshTokens.findOne({
+        where: { tokenHash, revokedAt: null },
+        transaction,
+        lock: transaction.LOCK.UPDATE,
       });
-    }
+      if (!row) {
+        return;
+      }
+      row.revokedAt = new Date();
+      await row.save({ transaction });
+      const user = await this.users.findByPk(row.userId, { transaction });
+      await this.audit.record(
+        {
+          action: 'auth.logout',
+          actorUserId: user?.id ?? null,
+          actorEmail: user?.email ?? null,
+          objectType: 'user',
+          objectId: user?.id ?? null,
+          metadata: {},
+          ...auditClientFields(client),
+        },
+        { transaction },
+      );
+    });
   }
 
   async changePassword(
     userId: string,
     currentPassword: string,
     newPassword: string,
+    client: AuditClientContext = {},
   ): Promise<void> {
     const user = await this.users.findByPk(userId);
     const matches = user?.passwordHash
@@ -216,14 +253,18 @@ export class AuthService implements OnModuleInit {
       user.passwordHash = passwordHash;
       await user.save({ transaction });
       await this.revokeActive(user.id, transaction);
-    });
-    await this.audit.record({
-      action: 'auth.password_changed',
-      actorUserId: user.id,
-      actorEmail: user.email,
-      objectType: 'user',
-      objectId: user.id,
-      metadata: {},
+      await this.audit.record(
+        {
+          action: 'auth.password_changed',
+          actorUserId: user.id,
+          actorEmail: user.email,
+          objectType: 'user',
+          objectId: user.id,
+          metadata: {},
+          ...auditClientFields(client),
+        },
+        { transaction },
+      );
     });
   }
 

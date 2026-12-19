@@ -4,6 +4,8 @@ import { Test } from '@nestjs/testing';
 import * as argon2 from 'argon2';
 import type { Response } from 'supertest';
 import request from 'supertest';
+import { AUDIT_RECORDER } from '../src/audit/audit-recorder';
+import { AuditEvent } from '../src/database/models/audit-event.model';
 import { AppModule } from '../src/app.module';
 import { AuthModule } from '../src/auth/auth.module';
 import { JwtAuthGuard } from '../src/auth/jwt-auth.guard';
@@ -220,5 +222,59 @@ describe('local session against PostgreSQL', () => {
       .expect(200);
     await server().get('/api/permission-probe/settings-write').expect(401);
     await server().get('/api/settings/schema').expect(401);
+  });
+
+  it('persists ip and user agent on login and rolls back refresh tokens when journal append fails', async () => {
+    const refreshTokens = app.get<typeof RefreshToken>(getModelToken(RefreshToken));
+    const auditEvents = app.get<typeof AuditEvent>(getModelToken(AuditEvent));
+    const beforeTokens = await refreshTokens.count();
+
+    const loggedIn = await server()
+      .post('/api/auth/login')
+      .set('User-Agent', 'IntegrationTest/2.0')
+      .set('X-Forwarded-For', '198.51.100.77')
+      .send({ email: 'admin@example.com', password: 'ChangeMe123!' })
+      .expect(201);
+
+    const loginRow = await auditEvents.findOne({
+      where: { action: 'auth.login' },
+      order: [
+        ['occurredAt', 'DESC'],
+        ['id', 'DESC'],
+      ],
+    });
+    expect(loginRow?.ip).toBe('198.51.100.77');
+    expect(loginRow?.userAgent).toBe('IntegrationTest/2.0');
+
+    const recorder = app.get(AUDIT_RECORDER);
+    const spy = jest.spyOn(recorder, 'record').mockImplementationOnce(async () => {
+      throw new Error('journal unavailable');
+    });
+    try {
+      await server()
+        .post('/api/auth/login')
+        .send({ email: 'admin@example.com', password: 'ChangeMe123!' })
+        .expect(500);
+      expect(await refreshTokens.count()).toBe(beforeTokens + 1);
+    } finally {
+      spy.mockRestore();
+    }
+
+    const cookie = refreshCookie(loggedIn).pair;
+    await server()
+      .post('/api/auth/logout')
+      .set('Cookie', cookie)
+      .set('User-Agent', 'IntegrationTest/2.0')
+      .set('X-Forwarded-For', '198.51.100.88')
+      .expect(204);
+    const logoutRow = await auditEvents.findOne({
+      where: { action: 'auth.logout' },
+      order: [
+        ['occurredAt', 'DESC'],
+        ['id', 'DESC'],
+      ],
+    });
+    expect(logoutRow?.ip).toBe('198.51.100.88');
+    expect(logoutRow?.userAgent).toBe('IntegrationTest/2.0');
   });
 });

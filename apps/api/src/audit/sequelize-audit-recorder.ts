@@ -60,6 +60,8 @@ export class SequelizeAuditRecorder implements AuditRecorder {
         occurredAt = new Date(tail.occurredAt.getTime() + 1);
       }
       const metadata = event.metadata ? { ...event.metadata } : {};
+      const ip = event.ip ?? null;
+      const userAgent = event.userAgent ?? null;
       const occurredAtIso = occurredAt.toISOString();
       const prevHash = tail?.hash ?? null;
       const hashPayload = {
@@ -70,6 +72,8 @@ export class SequelizeAuditRecorder implements AuditRecorder {
         objectType,
         objectId,
         metadata,
+        ip,
+        userAgent,
       };
       const hash = computeAuditHash(prevHash, hashPayload);
       await this.events.create(
@@ -81,6 +85,8 @@ export class SequelizeAuditRecorder implements AuditRecorder {
           objectType,
           objectId,
           metadata,
+          ip,
+          userAgent,
           prevHash,
           hash,
         },

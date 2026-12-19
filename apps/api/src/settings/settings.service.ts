@@ -20,12 +20,14 @@ import {
   type EffectiveConfig,
   type SettingDefinition,
 } from '@cryptoarm/contracts';
+import type { AuditClientContext } from '../audit/audit-request-context';
+import { auditClientFields } from '../audit/audit-request-context';
 import { AUDIT_RECORDER, type AuditRecorder } from '../audit/audit-recorder';
 import { SettingChange } from '../database/models/setting-change.model';
 import { SettingValue } from '../database/models/setting-value.model';
 import { SettingsMeta } from '../database/models/settings-meta.model';
 
-export interface SettingActor {
+export interface SettingActor extends AuditClientContext {
   actorUserId: string;
   actorEmail: string;
 }
@@ -182,6 +184,7 @@ export class SettingsService implements OnModuleDestroy {
           objectType: 'setting',
           objectId: key,
           metadata: { secret: definition.secret },
+          ...auditClientFields(actor),
         },
         { transaction },
       );

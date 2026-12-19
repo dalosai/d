@@ -5,6 +5,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/permissions.guard';
 import { RequirePermission } from '../auth/require-permission.decorator';
 import type { AccessTokenPayload } from '../auth/auth.types';
+import { auditContextFromRequest } from './audit-request-context';
 import { ClientDisconnectedError, writeResponseChunk } from './audit-response';
 import { AuditService, type AuditListItem } from './audit.service';
 
@@ -51,6 +52,7 @@ export class AuditController {
     const exportActor = {
       actorUserId: request.user.sub,
       actorEmail: request.user.email,
+      ...auditContextFromRequest(request),
     };
 
     try {

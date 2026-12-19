@@ -15,6 +15,7 @@ import {
   type Role,
   type UpdateConsoleUser,
 } from '@cryptoarm/contracts';
+import { auditClientFields, type AuditClientContext } from '../audit/audit-request-context';
 import { AUDIT_RECORDER, type AuditRecorder } from '../audit/audit-recorder';
 import { RefreshToken } from '../database/models/refresh-token.model';
 import { User } from '../database/models/user.model';
@@ -49,7 +50,7 @@ export class UsersService {
   async update(
     id: string,
     patch: UpdateConsoleUser,
-    actor?: { actorUserId: string; actorEmail: string },
+    actor?: { actorUserId: string; actorEmail: string } & AuditClientContext,
   ): Promise<ConsoleUser> {
     return this.sequelize.transaction(async (transaction) => {
       const user = await this.users.findByPk(id, {
@@ -98,6 +99,7 @@ export class UsersService {
               role: nextRole,
               disabled: nextDisabled,
             },
+            ...auditClientFields(actor),
           },
           { transaction },
         );
