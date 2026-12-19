@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import { clampPageLimit, type CursorPage } from '@cryptoarm/contracts';
 import { AuditEvent } from '../database/models/audit-event.model';
@@ -11,6 +11,7 @@ import {
   type JournalListFilters,
 } from './audit-journal-filters';
 import { AUDIT_RECORDER, type AuditRecorder } from './audit-recorder';
+import { DEFAULT_JOURNAL_EXPORT_MAX_ROWS, JOURNAL_EXPORT_MAX_ROWS } from './audit-export-config';
 
 export interface AuditListItem {
   id: string;
@@ -31,14 +32,38 @@ export interface JournalExportActor {
 }
 
 const JOURNAL_EXPORT_BATCH = 500;
-const MAX_JOURNAL_EXPORT_ROWS = 100_000;
+
+export interface JournalCsvExportPlan {
+  filters: JournalListFilters;
+  truncated: boolean;
+  limit: number;
+}
 
 @Injectable()
 export class AuditService {
+  private readonly maxExportRows: number;
+
   constructor(
     @InjectModel(AuditEvent) private readonly events: typeof AuditEvent,
     @Inject(AUDIT_RECORDER) private readonly audit: AuditRecorder,
-  ) {}
+    @Optional()
+    @Inject(JOURNAL_EXPORT_MAX_ROWS)
+    maxExportRows?: number,
+  ) {
+    this.maxExportRows = maxExportRows ?? DEFAULT_JOURNAL_EXPORT_MAX_ROWS;
+  }
+
+  async planCsvExport(rawFilters: {
+    action?: unknown;
+    actor?: unknown;
+    objectType?: unknown;
+    from?: unknown;
+    to?: unknown;
+  }): Promise<JournalCsvExportPlan> {
+    const filters = parseJournalFilters(rawFilters);
+    const truncated = await this.exportWouldTruncate(filters);
+    return { filters, truncated, limit: this.maxExportRows };
+  }
 
   async list(
     rawLimit: unknown,
@@ -74,23 +99,16 @@ export class AuditService {
   }
 
   async *streamExportCsv(
-    rawFilters: {
-      action?: unknown;
-      actor?: unknown;
-      objectType?: unknown;
-      from?: unknown;
-      to?: unknown;
-    },
+    filters: JournalListFilters,
     actor: JournalExportActor,
   ): AsyncGenerator<string> {
-    const filters = parseJournalFilters(rawFilters);
     let exportCursor: { occurredAt: Date; id: string } | null = null;
     let written = 0;
 
     yield auditCsvHeader();
 
-    while (written < MAX_JOURNAL_EXPORT_ROWS) {
-      const batchLimit = Math.min(JOURNAL_EXPORT_BATCH, MAX_JOURNAL_EXPORT_ROWS - written);
+    while (written < this.maxExportRows) {
+      const batchLimit = Math.min(JOURNAL_EXPORT_BATCH, this.maxExportRows - written);
       const rows: AuditEvent[] = await this.events.findAll({
         where: journalExportWhere(filters, exportCursor),
         order: [
@@ -122,6 +140,19 @@ export class AuditService {
         filters: exportFilterMetadata(filters),
       },
     });
+  }
+
+  private async exportWouldTruncate(filters: JournalListFilters): Promise<boolean> {
+    const probe = await this.events.findAll({
+      where: journalExportWhere(filters, null),
+      order: [
+        ['occurredAt', 'ASC'],
+        ['id', 'ASC'],
+      ],
+      limit: this.maxExportRows + 1,
+      attributes: ['id'],
+    });
+    return probe.length > this.maxExportRows;
   }
 
   async verifyHashChain(): Promise<AuditChainVerification> {

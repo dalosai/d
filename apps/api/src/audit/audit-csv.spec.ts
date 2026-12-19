@@ -8,6 +8,21 @@ describe('audit CSV export', () => {
     expect(guardCsvFormula('@sum')).toBe("'@sum");
   });
 
+  it('prefixes formula starters after leading spaces', () => {
+    expect(guardCsvFormula(' =CMD|')).toBe("' =CMD|");
+    const row = auditEventToCsvRow({
+      id: 'id-1',
+      occurredAt: '2026-01-01T00:00:00.000Z',
+      actorUserId: null,
+      actorEmail: ' =evil@example.com',
+      action: 'test',
+      objectType: null,
+      objectId: null,
+      metadata: {},
+    });
+    expect(row).toContain("' =evil@example.com");
+  });
+
   it('quotes fields that contain commas and escapes formula cells', () => {
     const row = auditEventToCsvRow({
       id: 'id-1',

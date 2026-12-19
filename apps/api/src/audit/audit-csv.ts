@@ -36,13 +36,24 @@ export function guardCsvFormula(value: string): string {
   if (!value) {
     return value;
   }
-  const first = value.charCodeAt(0);
-  if (first === 0x09 || first === 0x0d) {
+  let index = 0;
+  while (index < value.length && isLeadingCsvWhitespace(value.charCodeAt(index))) {
+    index += 1;
+  }
+  if (index >= value.length) {
+    return value;
+  }
+  const code = value.charCodeAt(index);
+  if (code === 0x09 || code === 0x0d) {
     return `'${value}`;
   }
-  const lead = value[0]!;
-  if (lead === '=' || lead === '+' || lead === '-' || lead === '@' || lead === '|') {
+  const lead = value[index]!;
+  if (lead === '=' || lead === '+' || lead === '-' || lead === '@') {
     return `'${value}`;
   }
   return value;
+}
+
+function isLeadingCsvWhitespace(code: number): boolean {
+  return code === 0x20 || code === 0x09 || code === 0x0a || code === 0x0d || code === 0xa0;
 }

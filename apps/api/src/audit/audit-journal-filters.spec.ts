@@ -37,4 +37,13 @@ describe('audit journal filters', () => {
   it('rejects invalid interval values', () => {
     expect(() => parseJournalFilters({ from: 'not-a-date' })).toThrow(BadRequestException);
   });
+
+  it('rejects from after to', () => {
+    expect(() =>
+      parseJournalFilters({
+        from: '2026-02-01T00:00:00.000Z',
+        to: '2026-01-01T00:00:00.000Z',
+      }),
+    ).toThrow(BadRequestException);
+  });
 });

@@ -6,6 +6,7 @@ import * as argon2 from 'argon2';
 import type { Sequelize } from 'sequelize-typescript';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { JOURNAL_EXPORT_MAX_ROWS } from '../src/audit/audit-export-config';
 import { AUDIT_RECORDER } from '../src/audit/audit-recorder';
 import { AuditService } from '../src/audit/audit.service';
 import { AppConfigService } from '../src/config/app-config.service';
@@ -134,6 +135,32 @@ describe('immutable journal', () => {
       .expect(400);
   });
 
+  it('rejects invalid export filters with JSON before CSV headers', async () => {
+    const token = await adminToken();
+    const bad = await server()
+      .get('/api/audit-events/export?from=not-a-date')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(400);
+    expect(bad.headers['content-type']).toContain('application/json');
+    expect(bad.headers['content-disposition']).toBeUndefined();
+    expect(bad.headers['x-export-truncated']).toBeUndefined();
+  });
+
+  it('rejects from after to for list and export', async () => {
+    const token = await adminToken();
+    const range = 'from=2026-02-01T00:00:00.000Z&to=2026-01-01T00:00:00.000Z';
+    await server()
+      .get(`/api/audit-events?${range}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(400);
+    const exported = await server()
+      .get(`/api/audit-events/export?${range}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(400);
+    expect(exported.headers['content-type']).toContain('application/json');
+    expect(exported.headers['content-disposition']).toBeUndefined();
+  });
+
   it('denies journal CSV export to operators and allows admins with filters', async () => {
     const users = app.get<typeof User>(getModelToken(User));
     await users.create({
@@ -175,6 +202,8 @@ describe('immutable journal', () => {
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
     expect(exported.headers['content-type']).toContain('text/csv');
+    expect(exported.headers['x-export-truncated']).toBe('false');
+    expect(exported.headers['x-export-limit']).toBe('100000');
     expect(exported.text).toContain('test.export.alpha');
     expect(exported.text).not.toContain('test.export.beta');
 
@@ -203,5 +232,63 @@ describe('immutable journal', () => {
     await expect(sequelize.query('TRUNCATE setting_changes')).rejects.toThrow(
       /truncated|truncate/i,
     );
+  });
+});
+
+describe('journal CSV export row limit', () => {
+  let app: INestApplication;
+
+  beforeAll(async () => {
+    const databaseUrl = process.env.DATABASE_URL;
+    if (!databaseUrl) {
+      throw new Error('DATABASE_URL is required');
+    }
+    const setup = createSequelize(databaseUrl);
+    await setup.query('DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;');
+    await setup.close();
+    await runMigrations(databaseUrl);
+
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    })
+      .overrideProvider(JOURNAL_EXPORT_MAX_ROWS)
+      .useValue(2)
+      .compile();
+    app = moduleRef.createNestApplication();
+    configureApp(app, app.get(AppConfigService));
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  async function adminToken(): Promise<string> {
+    const login = await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({ email: 'admin@example.com', password: 'ChangeMe123!' })
+      .expect(201);
+    return login.body.accessToken as string;
+  }
+
+  it('sets X-Export-Truncated when more rows match than the export limit', async () => {
+    const recorder = app.get(AUDIT_RECORDER);
+    for (let i = 0; i < 3; i += 1) {
+      await recorder.record({
+        action: 'test.export.truncate',
+        actorUserId: null,
+        actorEmail: `truncate-${i}@example.com`,
+        metadata: { index: i },
+      });
+    }
+
+    const exported = await request(app.getHttpServer())
+      .get('/api/audit-events/export?action=test.export.truncate')
+      .set('Authorization', `Bearer ${await adminToken()}`)
+      .expect(200);
+    expect(exported.headers['x-export-truncated']).toBe('true');
+    expect(exported.headers['x-export-limit']).toBe('2');
+    const dataLines = exported.text.trimEnd().split('\r\n').length - 1;
+    expect(dataLines).toBe(2);
   });
 });
