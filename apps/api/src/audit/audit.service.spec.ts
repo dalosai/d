@@ -1,5 +1,5 @@
 import type { AuditEvent } from '../database/models/audit-event.model';
-import { computeAuditHash } from './audit-hash';
+import { computeAuditHash, computeAuditHashLegacyCanonical } from './audit-hash';
 import { AuditService } from './audit.service';
 
 describe('AuditService', () => {
@@ -91,6 +91,38 @@ describe('AuditService', () => {
     await expect(service.verifyHashChain()).resolves.toEqual({ ok: true });
 
     rows[0]!.hash = 'tampered';
+    await expect(service.verifyHashChain()).resolves.toMatchObject({
+      ok: false,
+      reason: 'hash mismatch',
+    });
+  });
+
+  it('fails verifyHashChain when a legacy hash row has non-null ip or user agent', async () => {
+    const occurredAt = new Date('2026-01-03T12:00:00.000Z');
+    const body = {
+      occurredAt: occurredAt.toISOString(),
+      actorUserId: null,
+      actorEmail: 'legacy@example.com',
+      action: 'test.legacy.ip',
+      objectType: null,
+      objectId: null,
+      metadata: {},
+    };
+    const hash = computeAuditHashLegacyCanonical(null, body);
+    rows.push({
+      id: '00000000-0000-4000-8000-000000000012',
+      occurredAt,
+      actorUserId: body.actorUserId,
+      actorEmail: body.actorEmail,
+      action: body.action,
+      objectType: body.objectType,
+      objectId: body.objectId,
+      metadata: body.metadata,
+      ip: '198.51.100.50',
+      userAgent: null,
+      prevHash: null,
+      hash,
+    });
     await expect(service.verifyHashChain()).resolves.toMatchObject({
       ok: false,
       reason: 'hash mismatch',

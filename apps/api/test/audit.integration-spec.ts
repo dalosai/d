@@ -264,6 +264,45 @@ describe('immutable journal', () => {
     ).toBe(true);
   });
 
+  it('rejects a legacy hash when the row carries ip or user agent', async () => {
+    const events = app.get<typeof AuditEvent>(getModelToken(AuditEvent));
+    const tail = await events.findOne({
+      order: [
+        ['occurredAt', 'DESC'],
+        ['id', 'DESC'],
+      ],
+    });
+    const prevHash = tail?.hash ?? null;
+    const occurredAt = new Date('2031-06-02T00:00:00.000Z');
+    const body = {
+      occurredAt: occurredAt.toISOString(),
+      actorUserId: null,
+      actorEmail: 'legacy-forged@example.com',
+      action: 'test.legacy.forged_ip',
+      objectType: 'demo',
+      objectId: 'legacy-forged',
+      metadata: {},
+    };
+    const hash = computeAuditHashLegacyCanonical(prevHash, body);
+    await events.create({
+      occurredAt,
+      actorUserId: body.actorUserId,
+      actorEmail: body.actorEmail,
+      action: body.action,
+      objectType: body.objectType,
+      objectId: body.objectId,
+      metadata: body.metadata,
+      ip: '198.51.100.66',
+      userAgent: 'ForgedAgent/9',
+      prevHash,
+      hash,
+    });
+    await expect(app.get(AuditService).verifyHashChain()).resolves.toMatchObject({
+      ok: false,
+      reason: 'hash mismatch',
+    });
+  });
+
   it('rejects truncate on audit_events and setting_changes', async () => {
     const sequelize = app.get<Sequelize>(getConnectionToken());
     await expect(sequelize.query('TRUNCATE audit_events')).rejects.toThrow(/truncated|truncate/i);

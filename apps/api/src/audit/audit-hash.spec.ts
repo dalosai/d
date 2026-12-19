@@ -84,6 +84,24 @@ describe('audit-hash', () => {
     expect(storedHashMatchesRow(legacyHash, null, tampered)).toBe(false);
   });
 
+  it('does not accept a legacy hash when ip or userAgent is set on the row', () => {
+    const legacyHash = computeAuditHashLegacyCanonical(null, baseBody);
+    expect(
+      storedHashMatchesRow(legacyHash, null, {
+        ...baseBody,
+        ip: '203.0.113.1',
+        userAgent: null,
+      }),
+    ).toBe(false);
+    expect(
+      storedHashMatchesRow(legacyHash, null, {
+        ...baseBody,
+        ip: null,
+        userAgent: 'InjectedAgent/1.0',
+      }),
+    ).toBe(false);
+  });
+
   it('rejects ip tampering on rows signed with the current format', () => {
     const signed = computeAuditHash(null, {
       ...baseBody,

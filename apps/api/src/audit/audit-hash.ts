@@ -132,9 +132,14 @@ export function storedHashMatchesRow(
   prevHash: string | null,
   payload: AuditHashPayload,
 ): boolean {
+  if (storedHash === computeAuditHash(prevHash, payload)) {
+    return true;
+  }
+  if (payload.ip !== null || payload.userAgent !== null) {
+    return false;
+  }
   const body = hashBodyFromPayload(payload);
   return (
-    storedHash === computeAuditHash(prevHash, payload) ||
     storedHash === computeAuditHashLegacyCanonical(prevHash, body) ||
     storedHash === computeAuditHashLegacyRaw(prevHash, body)
   );
