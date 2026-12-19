@@ -149,10 +149,11 @@ export class AuditService {
         ['occurredAt', 'ASC'],
         ['id', 'ASC'],
       ],
-      limit: this.maxExportRows + 1,
+      limit: 1,
+      offset: this.maxExportRows,
       attributes: ['id'],
     });
-    return probe.length > this.maxExportRows;
+    return probe.length > 0;
   }
 
   async verifyHashChain(): Promise<AuditChainVerification> {

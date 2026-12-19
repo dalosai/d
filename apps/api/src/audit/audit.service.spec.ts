@@ -6,41 +6,44 @@ describe('AuditService', () => {
   const rows: Array<Record<string, unknown>> = [];
 
   const events = {
-    findAll: jest.fn(async ({ order, where, limit, attributes }: Record<string, unknown>) => {
-      const list = [...rows] as Array<{
-        id: string;
-        occurredAt: Date;
-        actorUserId: string | null;
-        actorEmail: string | null;
-        action: string;
-        objectType: string | null;
-        objectId: string | null;
-        metadata: Record<string, unknown>;
-        prevHash: string | null;
-        hash: string | null;
-      }>;
-      const orderSpec = order as [string, string][];
-      if (orderSpec?.[0]?.[0] === 'occurredAt' && orderSpec[0][1] === 'DESC') {
-        list.sort((a, b) => {
-          const t = b.occurredAt.getTime() - a.occurredAt.getTime();
-          return t !== 0 ? t : b.id.localeCompare(a.id);
-        });
-      } else {
-        list.sort((a, b) => {
-          const t = a.occurredAt.getTime() - b.occurredAt.getTime();
-          return t !== 0 ? t : a.id.localeCompare(b.id);
-        });
-      }
-      if (where && typeof where === 'object' && limit) {
-        const max = limit as number;
-        const slice = list.slice(0, max);
-        if (Array.isArray(attributes) && attributes.length === 1 && attributes[0] === 'id') {
-          return slice.map((row) => ({ id: row.id }));
+    findAll: jest.fn(
+      async ({ order, where, limit, offset, attributes }: Record<string, unknown>) => {
+        const list = [...rows] as Array<{
+          id: string;
+          occurredAt: Date;
+          actorUserId: string | null;
+          actorEmail: string | null;
+          action: string;
+          objectType: string | null;
+          objectId: string | null;
+          metadata: Record<string, unknown>;
+          prevHash: string | null;
+          hash: string | null;
+        }>;
+        const orderSpec = order as [string, string][];
+        if (orderSpec?.[0]?.[0] === 'occurredAt' && orderSpec[0][1] === 'DESC') {
+          list.sort((a, b) => {
+            const t = b.occurredAt.getTime() - a.occurredAt.getTime();
+            return t !== 0 ? t : b.id.localeCompare(a.id);
+          });
+        } else {
+          list.sort((a, b) => {
+            const t = a.occurredAt.getTime() - b.occurredAt.getTime();
+            return t !== 0 ? t : a.id.localeCompare(b.id);
+          });
         }
-        return slice;
-      }
-      return list;
-    }),
+        if (where && typeof where === 'object' && limit) {
+          const max = limit as number;
+          const start = typeof offset === 'number' ? offset : 0;
+          const slice = list.slice(start, start + max);
+          if (Array.isArray(attributes) && attributes.length === 1 && attributes[0] === 'id') {
+            return slice.map((row) => ({ id: row.id }));
+          }
+          return slice;
+        }
+        return list;
+      },
+    ),
   };
 
   const auditRecorder = { record: jest.fn().mockResolvedValue(undefined) };

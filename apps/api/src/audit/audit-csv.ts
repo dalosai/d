@@ -48,12 +48,12 @@ export function guardCsvFormula(value: string): string {
     return `'${value}`;
   }
   const lead = value[index]!;
-  if (lead === '=' || lead === '+' || lead === '-' || lead === '@') {
+  if (lead === '=' || lead === '+' || lead === '-' || lead === '@' || lead === '|') {
     return `'${value}`;
   }
   return value;
 }
 
 function isLeadingCsvWhitespace(code: number): boolean {
-  return code === 0x20 || code === 0x09 || code === 0x0a || code === 0x0d || code === 0xa0;
+  return code === 0x20 || code === 0xa0;
 }

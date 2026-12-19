@@ -6,6 +6,10 @@ describe('audit CSV export', () => {
     expect(guardCsvFormula('+cmd')).toBe("'+cmd");
     expect(guardCsvFormula('-10')).toBe("'-10");
     expect(guardCsvFormula('@sum')).toBe("'@sum");
+    expect(guardCsvFormula('|cmd')).toBe("'|cmd");
+    expect(guardCsvFormula('\tfoo')).toBe("'\tfoo");
+    expect(guardCsvFormula('\rfoo')).toBe("'\rfoo");
+    expect(guardCsvFormula(' \tfoo')).toBe("' \tfoo");
   });
 
   it('prefixes formula starters after leading spaces', () => {
