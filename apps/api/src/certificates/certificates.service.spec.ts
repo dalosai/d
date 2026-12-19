@@ -172,6 +172,22 @@ describe('CertificatesService', () => {
     );
   });
 
+  it('compensates on the server when the journal write fails after import', async () => {
+    importCertificate.mockResolvedValue({
+      ...sample,
+      thumbprintSha1: 'aa11',
+      thumbprintSha256: 'bb22',
+    });
+    record.mockRejectedValue(new Error('journal unavailable'));
+
+    await expect(
+      service.importCertificate(actor, { store: 'MY', derBase64: 'AQID' }),
+    ).rejects.toThrow('Could not record certificate import in the journal');
+
+    expect(deleteCertificate).toHaveBeenCalledWith('MY', 'aa11');
+    expect(upsert).toHaveBeenCalled();
+  });
+
   it('writes a failed import journal row and rethrows upstream errors', async () => {
     importCertificate.mockRejectedValue(new BadGatewayException('upstream'));
 

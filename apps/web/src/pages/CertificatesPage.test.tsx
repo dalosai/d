@@ -69,6 +69,13 @@ describe('CertificatesPage', () => {
     );
 
     expect(await screen.findByText('CN=Root')).toBeInTheDocument();
+    const storeFilter = screen.getByRole('combobox', { name: 'Фильтр по хранилищу' });
+    await user.selectOptions(storeFilter, 'ROOT');
+    await waitFor(() => {
+      const urls = fetchMock.mock.calls.map((call) => String(call[0]));
+      expect(urls.some((url) => url.includes('store=ROOT') && !url.includes('cursor='))).toBe(true);
+    });
+
     const firstUrl = String(fetchMock.mock.calls[0]?.[0]);
     expect(firstUrl).toContain('/api/certificates');
     expect(firstUrl).toContain('limit=50');

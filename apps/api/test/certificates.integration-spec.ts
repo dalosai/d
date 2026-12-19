@@ -134,6 +134,18 @@ describe('certificate metadata against PostgreSQL', () => {
       .expect(200);
     expect(byThumbprint.body.items).toHaveLength(1);
     expect(byThumbprint.body.items[0].thumbprintSha1).toBe('abcd1234');
+
+    const rootOnly = await request(app.getHttpServer())
+      .get('/api/certificates')
+      .query({ store: 'ROOT', limit: 20 })
+      .set('Authorization', auth)
+      .expect(200);
+    expect(rootOnly.body.items.every((item: { store: string }) => item.store === 'ROOT')).toBe(
+      true,
+    );
+    expect(rootOnly.body.items.some((item: { serial: string }) => item.serial === 'ROOT-1')).toBe(
+      true,
+    );
   });
 
   it('returns derived certificate status and revokedAt in list and details', async () => {

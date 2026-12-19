@@ -50,6 +50,11 @@
     "importPassword": "PFX password (optional)",
     "importPickFile": "Choose a certificate file",
     "importFailed": "Could not import the certificate",
+    "importFileTooLarge": "File exceeds the {{maxKb}} KB limit",
+    "importReset": "Reset",
+    "filterStore": "Filter by store",
+    "filterStoreAll": "All",
+    "filtersLegend": "Certificate list filters",
     "store": "Store",
     "stores": {
       "ROOT": "Root (ROOT)",

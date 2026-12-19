@@ -14,6 +14,12 @@ export {
   permissionsFor,
   resolveOidcRole,
 } from './auth';
+export {
+  CERTIFICATE_IMPORT_PAYLOAD_TOO_LARGE_CODE,
+  MAX_CERTIFICATE_IMPORT_DER_BYTES,
+  certificateImportPayloadTooLarge,
+  decodedCertificateImportByteLength,
+} from './certificate-import';
 export type {
   AuthProviders,
   AuthUser,

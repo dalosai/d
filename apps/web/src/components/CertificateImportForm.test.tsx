@@ -54,10 +54,14 @@ describe('CertificateImportForm', () => {
     const file = new File([new Uint8Array([9])], 'user.cer', { type: 'application/pkix-cert' });
     const input = screen.getByLabelText('Файл сертификата');
     await user.upload(input, file);
+    const password = screen.getByLabelText('Пароль PFX (необязательно)');
+    await user.type(password, 'secret-pfx');
     await user.click(screen.getByRole('button', { name: 'Импортировать' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('bad cert');
+    expect(password).toHaveValue('');
     expect(onImported).not.toHaveBeenCalled();
 
+    await user.upload(input, file);
     await user.click(screen.getByRole('button', { name: 'Импортировать' }));
     await waitFor(() => expect(onImported).toHaveBeenCalledTimes(1));
     const lastCall = fetchMock.mock.calls.at(-1) as [RequestInfo, RequestInit] | undefined;

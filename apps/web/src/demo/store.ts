@@ -1,6 +1,7 @@
 import {
   CERT_STORES,
   canImportCertificateToStore,
+  certificateImportPayloadTooLarge,
   clampPageLimit,
   hasPermission,
   maskSecret,
@@ -367,6 +368,9 @@ export class DemoStore {
     const der = bytesFromBase64(body.derBase64);
     if (der.length === 0) {
       throw { status: 400, message: 'Invalid certificate payload' };
+    }
+    if (certificateImportPayloadTooLarge(der.length)) {
+      throw { status: 400, message: 'Certificate import payload is too large' };
     }
     const thumbprintSha1 = await sha1Hex(der);
     const thumbprintSha256 = await sha256Hex(der);

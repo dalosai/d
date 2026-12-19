@@ -3,6 +3,7 @@ import {
   Inject,
   Injectable,
   InternalServerErrorException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/sequelize';
@@ -31,6 +32,8 @@ export interface CertificateActor extends AuditClientContext {
 
 @Injectable()
 export class CertificatesService {
+  private readonly logger = new Logger(CertificatesService.name);
+
   constructor(
     @InjectModel(CertificateMetadata)
     private readonly certificates: typeof CertificateMetadata,
@@ -126,7 +129,21 @@ export class CertificatesService {
           { transaction },
         );
       });
-    } catch {
+    } catch (journalError) {
+      if (managed) {
+        try {
+          await this.server.deleteCertificate(managed.store, managed.thumbprintSha1);
+        } catch (compensationError) {
+          this.logger.error(
+            `Certificate import compensation failed for ${managed.store}:${managed.thumbprintSha1}`,
+            compensationError instanceof Error ? compensationError.stack : compensationError,
+          );
+        }
+      }
+      this.logger.error(
+        'Certificate import journal write failed',
+        journalError instanceof Error ? journalError.stack : journalError,
+      );
       throw new InternalServerErrorException('Could not record certificate import in the journal');
     }
 
