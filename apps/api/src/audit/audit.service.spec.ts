@@ -6,41 +6,53 @@ describe('AuditService', () => {
   const rows: Array<Record<string, unknown>> = [];
 
   const events = {
-    findAll: jest.fn(async ({ order, where, limit }: Record<string, unknown>) => {
-      const list = [...rows] as Array<{
-        id: string;
-        occurredAt: Date;
-        actorUserId: string | null;
-        actorEmail: string | null;
-        action: string;
-        objectType: string | null;
-        objectId: string | null;
-        metadata: Record<string, unknown>;
-        prevHash: string | null;
-        hash: string | null;
-      }>;
-      const orderSpec = order as [string, string][];
-      if (orderSpec?.[0]?.[0] === 'occurredAt' && orderSpec[0][1] === 'DESC') {
-        list.sort((a, b) => {
-          const t = b.occurredAt.getTime() - a.occurredAt.getTime();
-          return t !== 0 ? t : b.id.localeCompare(a.id);
-        });
-      } else {
-        list.sort((a, b) => {
-          const t = a.occurredAt.getTime() - b.occurredAt.getTime();
-          return t !== 0 ? t : a.id.localeCompare(b.id);
-        });
-      }
-      if (where && typeof where === 'object' && limit) {
-        const max = limit as number;
-        return list.slice(0, max);
-      }
-      return list;
-    }),
+    findAll: jest.fn(
+      async ({ order, where, limit, offset, attributes }: Record<string, unknown>) => {
+        const list = [...rows] as Array<{
+          id: string;
+          occurredAt: Date;
+          actorUserId: string | null;
+          actorEmail: string | null;
+          action: string;
+          objectType: string | null;
+          objectId: string | null;
+          metadata: Record<string, unknown>;
+          prevHash: string | null;
+          hash: string | null;
+        }>;
+        const orderSpec = order as [string, string][];
+        if (orderSpec?.[0]?.[0] === 'occurredAt' && orderSpec[0][1] === 'DESC') {
+          list.sort((a, b) => {
+            const t = b.occurredAt.getTime() - a.occurredAt.getTime();
+            return t !== 0 ? t : b.id.localeCompare(a.id);
+          });
+        } else {
+          list.sort((a, b) => {
+            const t = a.occurredAt.getTime() - b.occurredAt.getTime();
+            return t !== 0 ? t : a.id.localeCompare(b.id);
+          });
+        }
+        if (where && typeof where === 'object' && limit) {
+          const max = limit as number;
+          const start = typeof offset === 'number' ? offset : 0;
+          const slice = list.slice(start, start + max);
+          if (Array.isArray(attributes) && attributes.length === 1 && attributes[0] === 'id') {
+            return slice.map((row) => ({ id: row.id }));
+          }
+          return slice;
+        }
+        return list;
+      },
+    ),
   };
 
   const auditRecorder = { record: jest.fn().mockResolvedValue(undefined) };
-  const service = new AuditService(events as unknown as typeof AuditEvent, auditRecorder as never);
+  const exportLimit = 2;
+  const service = new AuditService(
+    events as unknown as typeof AuditEvent,
+    auditRecorder as never,
+    exportLimit,
+  );
 
   beforeEach(() => {
     rows.length = 0;
@@ -79,5 +91,42 @@ describe('AuditService', () => {
       ok: false,
       reason: 'hash mismatch',
     });
+  });
+
+  it('marks export as truncated when more rows exist than the configured limit', async () => {
+    const base = {
+      actorUserId: null,
+      actorEmail: null,
+      action: 'test.export',
+      objectType: null,
+      objectId: null,
+      metadata: {},
+      prevHash: null,
+      hash: null,
+    };
+    for (let i = 0; i < 3; i += 1) {
+      rows.push({
+        ...base,
+        id: `00000000-0000-4000-8000-00000000000${i}`,
+        occurredAt: new Date(`2026-01-01T12:00:0${i}.000Z`),
+      });
+    }
+
+    await expect(service.planCsvExport({})).resolves.toEqual({
+      filters: expect.objectContaining({ action: null }),
+      truncated: true,
+      limit: exportLimit,
+    });
+
+    const chunks: string[] = [];
+    for await (const chunk of service.streamExportCsv((await service.planCsvExport({})).filters, {
+      actorUserId: 'admin',
+      actorEmail: 'admin@example.com',
+    })) {
+      chunks.push(chunk);
+    }
+    const body = chunks.join('');
+    const dataLines = body.trimEnd().split('\r\n').length - 1;
+    expect(dataLines).toBe(exportLimit);
   });
 });

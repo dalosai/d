@@ -23,12 +23,17 @@ export function parseJournalFilters(input: {
   from?: unknown;
   to?: unknown;
 }): JournalListFilters {
+  const occurredFrom = parseInstant(input.from, 'from');
+  const occurredTo = parseInstant(input.to, 'to');
+  if (occurredFrom && occurredTo && occurredFrom.getTime() > occurredTo.getTime()) {
+    throw new BadRequestException('Invalid date range: from must not be after to');
+  }
   return {
     action: normalizeExactFilter(input.action, 'action'),
     actor: normalizeExactFilter(input.actor, 'actor'),
     objectType: normalizeExactFilter(input.objectType, 'objectType'),
-    occurredFrom: parseInstant(input.from, 'from'),
-    occurredTo: parseInstant(input.to, 'to'),
+    occurredFrom,
+    occurredTo,
   };
 }
 
