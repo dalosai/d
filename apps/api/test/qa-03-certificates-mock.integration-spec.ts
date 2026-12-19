@@ -114,6 +114,36 @@ describe('[QA-03] certificates on mock ServerManagement against PostgreSQL', () 
     }
   });
 
+  it('does not compensate with delete when journal fails on re-import of an existing certificate', async () => {
+    const operator = await loginAccessToken(app, 'operator@example.com', 'Operator123!');
+    const derBase64 = Buffer.from('qa03-reimport-no-compensation').toString('base64');
+    await httpAgent(app)
+      .post('/api/certificates/import')
+      .set(bearer(operator))
+      .send({ store: 'ROOT', derBase64 })
+      .expect(201);
+
+    const recorder = app.get<AuditRecorder>(AUDIT_RECORDER);
+    const recordSpy = jest.spyOn(recorder, 'record').mockImplementation(async (event) => {
+      if (event.action === 'certificate.import') {
+        throw new Error('journal unavailable');
+      }
+    });
+    const deleteSpy = jest.spyOn(server, 'deleteCertificate');
+
+    try {
+      await httpAgent(app)
+        .post('/api/certificates/import')
+        .set(bearer(operator))
+        .send({ store: 'ROOT', derBase64 })
+        .expect(500);
+      expect(deleteSpy).not.toHaveBeenCalled();
+    } finally {
+      recordSpy.mockRestore();
+      deleteSpy.mockRestore();
+    }
+  });
+
   it('returns 400 when import payload exceeds the DER size limit', async () => {
     const operator = await loginAccessToken(app, 'operator@example.com', 'Operator123!');
     const der = Buffer.alloc(MAX_CERTIFICATE_IMPORT_DER_BYTES + 1, 9);

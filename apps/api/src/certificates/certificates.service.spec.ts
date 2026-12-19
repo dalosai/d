@@ -49,6 +49,8 @@ describe('CertificatesService', () => {
     record.mockReset();
     transaction.mockReset();
     transaction.mockImplementation(async (callback: (t: object) => Promise<void>) => callback({}));
+    findOne.mockResolvedValue(null);
+    exportCertificate.mockRejectedValue(new Error('not found'));
 
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -170,6 +172,29 @@ describe('CertificatesService', () => {
       expect.objectContaining({ action: 'certificate.import' }),
       expect.any(Object),
     );
+  });
+
+  it('skips server compensation when re-importing a certificate already known before import', async () => {
+    const derBase64 = Buffer.from('existing-root-cert').toString('base64');
+    importCertificate.mockResolvedValue({
+      ...sample,
+      store: 'ROOT',
+      thumbprintSha1: 'aa11',
+      thumbprintSha256: 'bb22',
+    });
+    findOne.mockResolvedValue({
+      store: 'ROOT',
+      thumbprintSha1: 'aa11',
+      revokedAt: null,
+    });
+    record.mockRejectedValue(new Error('journal unavailable'));
+
+    await expect(service.importCertificate(actor, { store: 'ROOT', derBase64 })).rejects.toThrow(
+      'Could not record certificate import in the journal',
+    );
+
+    expect(deleteCertificate).not.toHaveBeenCalled();
+    expect(exportCertificate).not.toHaveBeenCalled();
   });
 
   it('compensates on the server when the journal write fails after import', async () => {

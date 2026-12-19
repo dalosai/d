@@ -30,4 +30,10 @@ describe('assertCertificateImportDerBase64WithinLimit', () => {
       BadRequestException,
     );
   });
+
+  it('ignores whitespace in base64 payloads', () => {
+    const der = Buffer.from('wrapped-base64');
+    const wrapped = `${der.toString('base64').slice(0, 4)}\n${der.toString('base64').slice(4)}`;
+    expect(() => assertCertificateImportDerBase64WithinLimit(wrapped)).not.toThrow();
+  });
 });

@@ -19,6 +19,7 @@ export {
   MAX_CERTIFICATE_IMPORT_DER_BYTES,
   certificateImportPayloadTooLarge,
   decodedCertificateImportByteLength,
+  normalizeCertificateImportDerBase64,
 } from './certificate-import';
 export type {
   AuthProviders,

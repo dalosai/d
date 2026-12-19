@@ -12,12 +12,14 @@ import { Sequelize } from 'sequelize-typescript';
 import {
   CERT_STORES,
   clampPageLimit,
+  normalizeCertificateImportDerBase64,
   type CertStore,
   type CursorPage,
   type ManagedCertificate,
   type ServerManagement,
   type StoredCertificate,
 } from '@cryptoarm/contracts';
+import { certificateImportThumbprintSha1FromDerBase64 } from './certificate-import-thumbprint';
 import { resolveCertificateStatus } from './certificate-expiry';
 import { auditClientFields, type AuditClientContext } from '../audit/audit-request-context';
 import { AUDIT_RECORDER, type AuditRecorder } from '../audit/audit-recorder';
@@ -96,11 +98,22 @@ export class CertificatesService {
     actor: CertificateActor,
     input: { store: CertStore; derBase64: string; password?: string },
   ): Promise<StoredCertificate> {
+    const derBase64 = normalizeCertificateImportDerBase64(input.derBase64);
+    const importPayload = { ...input, derBase64 };
+    let importAddsNewCertificateOnServer = true;
+    const thumbBeforeImport = certificateImportThumbprintSha1FromDerBase64(derBase64);
+    if (thumbBeforeImport) {
+      importAddsNewCertificateOnServer = !(await this.certificateKnownBeforeImport(
+        input.store,
+        thumbBeforeImport,
+      ));
+    }
+
     let managed: ManagedCertificate | undefined;
     let stored: CertificateMetadata | undefined;
     let serverError: unknown;
     try {
-      managed = await this.server.importCertificate(input);
+      managed = await this.server.importCertificate(importPayload);
     } catch (error) {
       serverError = error;
     }
@@ -130,7 +143,7 @@ export class CertificatesService {
         );
       });
     } catch (journalError) {
-      if (managed) {
+      if (managed && importAddsNewCertificateOnServer) {
         try {
           await this.server.deleteCertificate(managed.store, managed.thumbprintSha1);
         } catch (compensationError) {
@@ -247,6 +260,23 @@ export class CertificatesService {
     return this.certificates.findOne({
       where: { store, thumbprintSha1: normalizeThumbprint(thumbprintSha1) },
     });
+  }
+
+  private async certificateKnownBeforeImport(
+    store: CertStore,
+    thumbprintSha1: string,
+  ): Promise<boolean> {
+    const thumb = normalizeThumbprint(thumbprintSha1);
+    const row = await this.findStored(store, thumb);
+    if (row) {
+      return true;
+    }
+    try {
+      await this.server.exportCertificate(store, thumb);
+      return true;
+    } catch {
+      return false;
+    }
   }
 }
 

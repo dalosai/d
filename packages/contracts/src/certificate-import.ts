@@ -10,13 +10,22 @@ export const CERTIFICATE_IMPORT_PAYLOAD_TOO_LARGE_CODE = 'certificate_import_pay
 
 const BASE64_RE = /^[A-Za-z0-9+/]+(?:={0,2})?$/;
 
+/** Removes whitespace so PEM-style wrapped base64 is accepted. */
+export function normalizeCertificateImportDerBase64(derBase64: string): string {
+  return derBase64.replace(/\s+/g, '');
+}
+
 /** Returns decoded byte length from standard base64, or `null` when the string is not valid base64. */
 export function decodedCertificateImportByteLength(derBase64: string): number | null {
-  if (typeof derBase64 !== 'string' || derBase64.length === 0 || !BASE64_RE.test(derBase64)) {
+  if (typeof derBase64 !== 'string' || derBase64.length === 0) {
     return null;
   }
-  const padding = derBase64.endsWith('==') ? 2 : derBase64.endsWith('=') ? 1 : 0;
-  return Math.floor((derBase64.length * 3) / 4) - padding;
+  const compact = normalizeCertificateImportDerBase64(derBase64);
+  if (compact.length === 0 || !BASE64_RE.test(compact)) {
+    return null;
+  }
+  const padding = compact.endsWith('==') ? 2 : compact.endsWith('=') ? 1 : 0;
+  return Math.floor((compact.length * 3) / 4) - padding;
 }
 
 export function certificateImportPayloadTooLarge(byteLength: number): boolean {
