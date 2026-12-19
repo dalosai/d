@@ -48,6 +48,7 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-ChangeMe123!}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080,http://localhost:5173}
       PORT: '3000'
+      SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:-d8062649ce7b0bf3d216d8617551494ab294ee6ec1eb3716f30e0085a9c7e4fc}
       # Empty in the default standalone file. Set both, or neither.
       CRYPTOARM_SERVER_URL: ${CRYPTOARM_SERVER_URL:-}
       MANAGEMENT_TOKEN: ${MANAGEMENT_TOKEN:-}

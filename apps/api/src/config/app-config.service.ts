@@ -30,6 +30,7 @@ export class AppConfigService {
       OIDC_AUTO_CREATE: this.config.get('OIDC_AUTO_CREATE', { infer: true }),
       CRYPTOARM_SERVER_URL: this.config.get('CRYPTOARM_SERVER_URL', { infer: true }),
       MANAGEMENT_TOKEN: this.config.get('MANAGEMENT_TOKEN', { infer: true }),
+      SETTINGS_ENCRYPTION_KEY: this.config.get('SETTINGS_ENCRYPTION_KEY', { infer: true }),
     };
   }
 

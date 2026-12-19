@@ -24,6 +24,7 @@ import { AUDIT_RECORDER, type AuditRecorder } from '../audit/audit-recorder';
 import { SettingChange } from '../database/models/setting-change.model';
 import { SettingValue } from '../database/models/setting-value.model';
 import { SettingsMeta } from '../database/models/settings-meta.model';
+import { SettingsEncryptionService } from './settings-encryption.service';
 
 export interface SettingActor {
   actorUserId: string;
@@ -76,6 +77,7 @@ export class SettingsService implements OnModuleDestroy {
     @InjectModel(SettingChange) private readonly changes: typeof SettingChange,
     @InjectConnection() private readonly sequelize: Sequelize,
     @Inject(AUDIT_RECORDER) private readonly audit: AuditRecorder,
+    private readonly encryption: SettingsEncryptionService,
   ) {
     this.revisionEvents.setMaxListeners(0);
   }
@@ -105,7 +107,10 @@ export class SettingsService implements OnModuleDestroy {
       throw new NotFoundException();
     }
     const row = await this.values.findByPk(key);
-    return { key, value: row?.value ?? definition.defaultValue ?? '' };
+    return {
+      key,
+      value: this.plaintextSecret(row?.value, definition.defaultValue),
+    };
   }
 
   async history(
@@ -159,7 +164,8 @@ export class SettingsService implements OnModuleDestroy {
       if (!current) {
         throw new BadRequestException('Settings revision is missing');
       }
-      await this.values.upsert({ key, value: stored }, { transaction });
+      const persisted = definition.secret ? this.encryption.encryptSecret(stored) : stored;
+      await this.values.upsert({ key, value: persisted }, { transaction });
       current.revision = String(BigInt(current.revision) + 1n);
       await current.save({ transaction });
       await this.changes.create(
@@ -195,7 +201,11 @@ export class SettingsService implements OnModuleDestroy {
     const [stored, revision] = await Promise.all([this.values.findAll(), this.revision()]);
     const values: Record<string, string> = {};
     for (const row of stored) {
-      values[row.key] = row.value;
+      const definition = getSetting(row.key);
+      values[row.key] =
+        definition?.secret === true
+          ? this.plaintextSecret(row.value, definition.defaultValue)
+          : row.value;
     }
     return {
       revision,
@@ -281,12 +291,26 @@ export class SettingsService implements OnModuleDestroy {
   }
 
   private present(definition: SettingDefinition, stored: string | undefined): SettingItem {
-    const raw = stored ?? definition.defaultValue ?? '';
+    if (definition.secret) {
+      const material = stored ?? definition.defaultValue ?? '';
+      return {
+        key: definition.key,
+        secret: true,
+        value: maskSecret(material),
+      };
+    }
     return {
       key: definition.key,
-      secret: definition.secret,
-      value: definition.secret ? maskSecret(raw) : raw,
+      secret: false,
+      value: stored ?? definition.defaultValue ?? '',
     };
+  }
+
+  private plaintextSecret(stored: string | undefined, defaultValue?: string): string {
+    if (stored === undefined) {
+      return defaultValue ?? '';
+    }
+    return this.encryption.decryptSecret(stored);
   }
 
   private async revision(): Promise<number> {

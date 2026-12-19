@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { decodeSettingsEncryptionKey } from '../settings/settings-encryption';
 
 const emptyToUndefined = (value: unknown): unknown => {
   if (typeof value === 'string' && value.trim() === '') {
@@ -55,6 +56,7 @@ export const envSchema = z
     OIDC_AUTO_CREATE: booleanFromEnv(true),
     CRYPTOARM_SERVER_URL: optionalUrl,
     MANAGEMENT_TOKEN: z.preprocess(emptyToUndefined, z.string().min(16).optional()),
+    SETTINGS_ENCRYPTION_KEY: optionalString,
   })
   .superRefine((env, ctx) => {
     const hasEmail = Boolean(env.ADMIN_EMAIL);
@@ -104,6 +106,25 @@ export const envSchema = z
           message:
             'OIDC role mapping is empty: set OIDC_ADMIN_VALUES, OIDC_OPERATOR_VALUES or OIDC_DEFAULT_ROLE',
           path: ['OIDC_ADMIN_VALUES'],
+        });
+      }
+    }
+
+    if (env.NODE_ENV === 'production' && !env.SETTINGS_ENCRYPTION_KEY) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'SETTINGS_ENCRYPTION_KEY is required in production',
+        path: ['SETTINGS_ENCRYPTION_KEY'],
+      });
+    }
+    if (env.SETTINGS_ENCRYPTION_KEY) {
+      try {
+        decodeSettingsEncryptionKey(env.SETTINGS_ENCRYPTION_KEY);
+      } catch (error) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: error instanceof Error ? error.message : 'Invalid SETTINGS_ENCRYPTION_KEY',
+          path: ['SETTINGS_ENCRYPTION_KEY'],
         });
       }
     }
