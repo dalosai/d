@@ -19,7 +19,6 @@ import {
   type ServerManagement,
   type StoredCertificate,
 } from '@cryptoarm/contracts';
-import { certificateImportThumbprintSha1FromDerBase64 } from './certificate-import-thumbprint';
 import { resolveCertificateStatus } from './certificate-expiry';
 import { auditClientFields, type AuditClientContext } from '../audit/audit-request-context';
 import { AUDIT_RECORDER, type AuditRecorder } from '../audit/audit-recorder';
@@ -100,14 +99,6 @@ export class CertificatesService {
   ): Promise<StoredCertificate> {
     const derBase64 = normalizeCertificateImportDerBase64(input.derBase64);
     const importPayload = { ...input, derBase64 };
-    let importAddsNewCertificateOnServer = true;
-    const thumbBeforeImport = certificateImportThumbprintSha1FromDerBase64(derBase64);
-    if (thumbBeforeImport) {
-      importAddsNewCertificateOnServer = !(await this.certificateKnownBeforeImport(
-        input.store,
-        thumbBeforeImport,
-      ));
-    }
 
     let managed: ManagedCertificate | undefined;
     let stored: CertificateMetadata | undefined;
@@ -143,7 +134,7 @@ export class CertificatesService {
         );
       });
     } catch (journalError) {
-      if (managed && importAddsNewCertificateOnServer) {
+      if (managed && (await this.shouldCompensateServerImport(managed))) {
         try {
           await this.server.deleteCertificate(managed.store, managed.thumbprintSha1);
         } catch (compensationError) {
@@ -262,19 +253,18 @@ export class CertificatesService {
     });
   }
 
-  private async certificateKnownBeforeImport(
-    store: CertStore,
-    thumbprintSha1: string,
-  ): Promise<boolean> {
-    const thumb = normalizeThumbprint(thumbprintSha1);
-    const row = await this.findStored(store, thumb);
-    if (row) {
-      return true;
-    }
+  private async shouldCompensateServerImport(managed: ManagedCertificate): Promise<boolean> {
     try {
-      await this.server.exportCertificate(store, thumb);
+      const existing = await this.findStored(managed.store, managed.thumbprintSha1);
+      if (existing) {
+        return false;
+      }
       return true;
-    } catch {
+    } catch (error) {
+      this.logger.error(
+        `Certificate import compensation skipped: could not read prior DB state for ${managed.store}:${managed.thumbprintSha1}`,
+        error instanceof Error ? error.stack : error,
+      );
       return false;
     }
   }
