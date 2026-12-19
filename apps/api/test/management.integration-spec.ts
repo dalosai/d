@@ -11,6 +11,8 @@ import { AppConfigService } from '../src/config/app-config.service';
 import { configureApp } from '../src/configure-app';
 import { createSequelize, runMigrations } from '../src/database/migrator';
 import { User } from '../src/database/models/user.model';
+import { AuditEvent } from '../src/database/models/audit-event.model';
+import { SERVER_EVENT_JOURNAL_METADATA_MAX_BYTES } from '../src/management/server-event-ingest.constants';
 
 const managementToken = process.env.MANAGEMENT_TOKEN ?? 'integration-mgmt-token-ok';
 
@@ -176,5 +178,104 @@ describe('management config against PostgreSQL', () => {
     ).rejects.toThrow();
 
     await expect(app.get(AuditService).verifyHashChain()).resolves.toEqual({ ok: true });
+  });
+
+  it('rolls back the entire ingest batch when a journal append fails mid-batch', async () => {
+    const events = app.get<typeof AuditEvent>(getModelToken(AuditEvent));
+    const before = await events.count();
+    const payload = {
+      events: [
+        {
+          id: 'server-evt-batch-a',
+          occurredAt: '2026-05-11T10:00:00+03:00',
+          kind: 'sign',
+          message: 'First',
+        },
+        {
+          id: 'server-evt-batch-b',
+          occurredAt: '2026-05-11T10:01:00+03:00',
+          kind: 'verify',
+          message: 'Second',
+        },
+        {
+          id: 'server-evt-batch-c',
+          occurredAt: '2026-05-11T10:02:00+03:00',
+          kind: 'error',
+          message: 'Third',
+        },
+      ],
+    };
+
+    const originalCreate = events.create.bind(events);
+    let createCalls = 0;
+    const createSpy = jest.spyOn(events, 'create').mockImplementation(async (values, options) => {
+      createCalls += 1;
+      if (createCalls === 2) {
+        throw new Error('simulated mid-batch failure');
+      }
+      return originalCreate(values, options);
+    });
+
+    try {
+      await http()
+        .post('/api/management/events')
+        .set('Authorization', `Bearer ${managementToken}`)
+        .send(payload)
+        .expect(500);
+
+      expect(await events.count()).toBe(before);
+      expect(await events.count({ where: { objectId: 'server-evt-batch-a' } })).toBe(0);
+      expect(await events.count({ where: { objectId: 'server-evt-batch-b' } })).toBe(0);
+      expect(await events.count({ where: { objectId: 'server-evt-batch-c' } })).toBe(0);
+      await expect(app.get(AuditService).verifyHashChain()).resolves.toEqual({ ok: true });
+    } finally {
+      createSpy.mockRestore();
+    }
+  });
+
+  it('rejects oversized journal metadata with 400 and accepts metadata within the limit', async () => {
+    const events = app.get<typeof AuditEvent>(getModelToken(AuditEvent));
+    const before = await events.count();
+
+    const oversizedMetadata = {
+      blob: 'x'.repeat(SERVER_EVENT_JOURNAL_METADATA_MAX_BYTES),
+    };
+    await http()
+      .post('/api/management/events')
+      .set('Authorization', `Bearer ${managementToken}`)
+      .send({
+        events: [
+          {
+            id: 'server-evt-meta-too-big',
+            occurredAt: '2026-05-12T10:00:00+03:00',
+            kind: 'sign',
+            message: 'Too much metadata',
+            metadata: oversizedMetadata,
+          },
+        ],
+      })
+      .expect(400);
+    expect(await events.count()).toBe(before);
+
+    const withinLimit = {
+      note: 'x'.repeat(Math.max(0, SERVER_EVENT_JOURNAL_METADATA_MAX_BYTES - 256)),
+    };
+    const accepted = await http()
+      .post('/api/management/events')
+      .set('Authorization', `Bearer ${managementToken}`)
+      .send({
+        events: [
+          {
+            id: 'server-evt-meta-ok',
+            occurredAt: '2026-05-12T10:01:00+03:00',
+            kind: 'verify',
+            message: 'Within limit',
+            metadata: withinLimit,
+          },
+        ],
+      })
+      .expect(201);
+    expect(accepted.body).toEqual({ accepted: 1 });
+    expect(await events.count({ where: { objectId: 'server-evt-meta-ok' } })).toBe(1);
   });
 });
