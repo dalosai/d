@@ -1,4 +1,8 @@
 import { createHash } from 'node:crypto';
+import {
+  decodeSettingsEncryptionKey,
+  hashSettingSecretValue,
+} from '../src/settings/settings-encryption';
 import type { INestApplication } from '@nestjs/common';
 import type request from 'supertest';
 import { bootIntegrationApp } from './helpers/integration-app';
@@ -11,6 +15,13 @@ function managementAuth(): { Authorization: string } {
 }
 
 const CONFIG_LONG_POLL_MS = 30_000;
+
+function integrationEncryptionKey(): Buffer {
+  const raw =
+    process.env.SETTINGS_ENCRYPTION_KEY ??
+    'd8062649ce7b0bf3d216d8617551494ab294ee6ec1eb3716f30e0085a9c7e4fc';
+  return decodeSettingsEncryptionKey(raw);
+}
 
 function startManagementLongPoll(
   app: INestApplication,
@@ -109,8 +120,11 @@ describe('[QA-02] settings write, history, and pull contract against PostgreSQL'
       key: 'API_KEYS',
       secret: true,
       value: null,
-      valueHash: createHash('sha256').update(secretPlaintext, 'utf8').digest('hex'),
+      valueHash: hashSettingSecretValue(secretPlaintext, integrationEncryptionKey()),
     });
+    expect(history.body.items[0].valueHash).not.toBe(
+      createHash('sha256').update(secretPlaintext, 'utf8').digest('hex'),
+    );
     expect(JSON.stringify(history.body)).not.toContain(secretPlaintext);
 
     const pulled = await httpAgent(app)

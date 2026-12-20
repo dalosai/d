@@ -319,6 +319,7 @@ select {
 }
 .journal-meta {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .infinite {

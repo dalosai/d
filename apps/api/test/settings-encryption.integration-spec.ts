@@ -4,7 +4,12 @@ import { Test } from '@nestjs/testing';
 import * as argon2 from 'argon2';
 import request from 'supertest';
 import type { Sequelize } from 'sequelize-typescript';
-import { ENCRYPTED_VALUE_PREFIX } from '../src/settings/settings-encryption';
+import { createHash } from 'node:crypto';
+import {
+  decodeSettingsEncryptionKey,
+  ENCRYPTED_VALUE_PREFIX,
+  hashSettingSecretValue,
+} from '../src/settings/settings-encryption';
 import { AppModule } from '../src/app.module';
 import { AppConfigService } from '../src/config/app-config.service';
 import { configureApp } from '../src/configure-app';
@@ -12,6 +17,13 @@ import { createSequelize, runMigrations } from '../src/database/migrator';
 import { User } from '../src/database/models/user.model';
 
 const managementToken = process.env.MANAGEMENT_TOKEN ?? 'integration-mgmt-token-ok';
+
+function integrationEncryptionKey(): Buffer {
+  const raw =
+    process.env.SETTINGS_ENCRYPTION_KEY ??
+    'd8062649ce7b0bf3d216d8617551494ab294ee6ec1eb3716f30e0085a9c7e4fc';
+  return decodeSettingsEncryptionKey(raw);
+}
 
 describe('secret settings encryption at rest', () => {
   let app: INestApplication;
@@ -71,6 +83,18 @@ describe('secret settings encryption at rest', () => {
     expect(rows[0].value).toMatch(new RegExp(`^${ENCRYPTED_VALUE_PREFIX}:`));
     expect(rows[0].value).not.toContain(secretPlaintext);
 
+    const [changeRows] = (await sequelize.query(
+      `SELECT value, value_hash FROM setting_changes WHERE setting_key = 'API_KEYS' ORDER BY changed_at DESC LIMIT 1`,
+    )) as [Array<{ value: string | null; value_hash: string }>, unknown];
+    expect(changeRows).toHaveLength(1);
+    expect(changeRows[0].value).toBeNull();
+    expect(changeRows[0].value_hash).toBe(
+      hashSettingSecretValue(secretPlaintext, integrationEncryptionKey()),
+    );
+    expect(changeRows[0].value_hash).not.toBe(
+      createHash('sha256').update(secretPlaintext, 'utf8').digest('hex'),
+    );
+
     const pulled = await http()
       .get('/api/management/config')
       .set('Authorization', `Bearer ${managementToken}`)
@@ -99,5 +123,28 @@ describe('secret settings encryption at rest', () => {
       .set('Authorization', `Bearer ${managementToken}`)
       .expect(200);
     expect(pulled.body.values.TRUSTED_LICENSE).toBe(legacy);
+  });
+
+  it('returns legacy SHA-256 value_hash rows in history without rewriting them', async () => {
+    const operator = await http()
+      .post('/api/auth/login')
+      .send({ email: 'operator@example.com', password: 'Operator123!' })
+      .expect(201);
+    const operatorToken = operator.body.accessToken as string;
+    const legacyHash = createHash('sha256').update('old-secret', 'utf8').digest('hex');
+    const sequelize = app.get<Sequelize>(getConnectionToken());
+    await sequelize.query(
+      `INSERT INTO setting_changes (setting_key, secret, value, value_hash)
+       VALUES ('API_KEYS', true, NULL, :valueHash)`,
+      { replacements: { valueHash: legacyHash } },
+    );
+
+    const history = await http()
+      .get('/api/settings/API_KEYS/history')
+      .set('Authorization', `Bearer ${operatorToken}`)
+      .expect(200);
+    expect(history.body.items[0].valueHash).toBe(legacyHash);
+    expect(history.body.items[0].value).toBeNull();
+    expect(JSON.stringify(history.body)).not.toContain('old-secret');
   });
 });

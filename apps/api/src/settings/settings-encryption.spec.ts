@@ -1,9 +1,12 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import {
   decryptSettingValue,
   encryptSettingValue,
   decodeSettingsEncryptionKey,
+  deriveSettingSecretHashKey,
   ENCRYPTED_VALUE_PREFIX,
+  hashSettingSecretValue,
+  SETTING_SECRET_HASH_PREFIX,
   resolveSettingsEncryptionKey,
   SettingsEncryptionError,
 } from './settings-encryption';
@@ -60,6 +63,45 @@ describe('settings encryption', () => {
       createHash('sha256')
         .update('cryptoarm-admin-settings-encryption-dev-fallback-v1', 'utf8')
         .digest(),
+    );
+  });
+
+  it('rejects an auth tag with the wrong length', () => {
+    const stored = encryptSettingValue('secret', sampleKey);
+    const parts = stored.split(':');
+    const shortTag = `${parts[0]}:${parts[1]}:${parts[2]}:${Buffer.alloc(8).toString('base64url')}:${parts[4]}`;
+    expect(() => decryptSettingValue(shortTag, sampleKey)).toThrow(
+      'Invalid encrypted setting auth tag',
+    );
+  });
+});
+
+describe('setting secret HMAC hash', () => {
+  const keyA = randomBytes(32);
+  const keyB = randomBytes(32);
+  const plaintext = 'license-key,api-secret';
+
+  it('is deterministic for one key and value', () => {
+    const first = hashSettingSecretValue(plaintext, keyA);
+    const second = hashSettingSecretValue(plaintext, keyA);
+    expect(first).toBe(second);
+    expect(first).toMatch(new RegExp(`^${SETTING_SECRET_HASH_PREFIX}:[0-9a-f]{64}$`));
+  });
+
+  it('differs across encryption keys', () => {
+    expect(hashSettingSecretValue(plaintext, keyA)).not.toBe(
+      hashSettingSecretValue(plaintext, keyB),
+    );
+  });
+
+  it('does not equal unsalted SHA-256 of the plaintext', () => {
+    const hmac = hashSettingSecretValue(plaintext, keyA);
+    const legacySha = createHash('sha256').update(plaintext, 'utf8').digest('hex');
+    expect(hmac).not.toBe(legacySha);
+    expect(hmac).not.toContain(plaintext);
+    const subkey = deriveSettingSecretHashKey(keyA);
+    expect(hmac).toBe(
+      `${SETTING_SECRET_HASH_PREFIX}:${createHmac('sha256', subkey).update(plaintext, 'utf8').digest('hex')}`,
     );
   });
 });
