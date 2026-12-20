@@ -6,7 +6,6 @@ import {
   type OnModuleDestroy,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/sequelize';
-import { EventEmitter } from 'node:events';
 import { Op } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import {
@@ -26,6 +25,8 @@ import { SettingChange } from '../database/models/setting-change.model';
 import { SettingValue } from '../database/models/setting-value.model';
 import { SettingsMeta } from '../database/models/settings-meta.model';
 import { SettingsEncryptionService } from './settings-encryption.service';
+import type { SettingsRevisionChange } from './settings-revision-notify';
+import { SettingsRevisionNotifyService } from './settings-revision-notify.service';
 
 export interface SettingActor extends AuditClientContext {
   actorUserId: string;
@@ -69,7 +70,6 @@ const ENTRYPOINT_REQUIRED_KEYS = SERVER_SETTINGS.filter((item) => item.apply ===
 
 @Injectable()
 export class SettingsService implements OnModuleDestroy {
-  private readonly revisionEvents = new EventEmitter();
   private readonly pendingPollTimers = new Set<NodeJS.Timeout>();
 
   constructor(
@@ -79,16 +79,14 @@ export class SettingsService implements OnModuleDestroy {
     @InjectConnection() private readonly sequelize: Sequelize,
     @Inject(AUDIT_RECORDER) private readonly audit: AuditRecorder,
     private readonly encryption: SettingsEncryptionService,
-  ) {
-    this.revisionEvents.setMaxListeners(0);
-  }
+    private readonly revisionNotify: SettingsRevisionNotifyService,
+  ) {}
 
   onModuleDestroy(): void {
     for (const timer of this.pendingPollTimers) {
       clearTimeout(timer);
     }
     this.pendingPollTimers.clear();
-    this.revisionEvents.removeAllListeners();
   }
 
   async snapshot(): Promise<SettingsSnapshot> {
@@ -193,10 +191,10 @@ export class SettingsService implements OnModuleDestroy {
         },
         { transaction },
       );
+      const nextRevision = Number(current.revision);
+      await this.revisionNotify.notifyInTransaction(transaction, nextRevision);
     });
-    const next = await this.snapshot();
-    this.revisionEvents.emit('change', next.revision);
-    return next;
+    return this.snapshot();
   }
 
   async effectiveConfig(): Promise<EffectiveConfig> {
@@ -229,7 +227,7 @@ export class SettingsService implements OnModuleDestroy {
           this.pendingPollTimers.delete(timer);
           timer = undefined;
         }
-        this.revisionEvents.off('change', onChange);
+        this.revisionNotify.off('change', onChange);
         abortCleanup?.();
         abortCleanup = undefined;
       };
@@ -252,18 +250,25 @@ export class SettingsService implements OnModuleDestroy {
         reject(error);
       };
 
-      const onChange = (revision: number) => {
-        if (revision <= sinceRevision) {
+      const onChange = (revision: SettingsRevisionChange) => {
+        if (typeof revision === 'number' && revision <= sinceRevision) {
           return;
         }
-        void this.effectiveConfig().then(finish).catch(fail);
+        void this.effectiveConfig()
+          .then((current) => {
+            if (current.revision <= sinceRevision) {
+              return;
+            }
+            finish(current);
+          })
+          .catch(fail);
       };
 
       const onTimeout = () => {
         void this.effectiveConfig().then(finish).catch(fail);
       };
 
-      this.revisionEvents.on('change', onChange);
+      this.revisionNotify.on('change', onChange);
 
       if (abort) {
         abortCleanup = abort.onAbort(() => {

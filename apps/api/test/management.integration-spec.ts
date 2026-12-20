@@ -9,6 +9,7 @@ import { AppModule } from '../src/app.module';
 import { AuditService } from '../src/audit/audit.service';
 import { AppConfigService } from '../src/config/app-config.service';
 import { configureApp } from '../src/configure-app';
+import pg from 'pg';
 import { createSequelize, runMigrations } from '../src/database/migrator';
 import { User } from '../src/database/models/user.model';
 import { AuditEvent } from '../src/database/models/audit-event.model';
@@ -109,6 +110,48 @@ describe('management config against PostgreSQL', () => {
       .expect(200);
     expect(secretPull.body.values.TRUSTED_LICENSE).toBe('server-license');
     expect(JSON.stringify(secretPull.body.items)).toBeUndefined();
+  });
+
+  it('wakes a waiting long-poll when another connection NOTIFYs settings_changed', async () => {
+    const baseline = await http()
+      .get('/api/management/config')
+      .set('Authorization', `Bearer ${managementToken}`)
+      .expect(200);
+    const since = baseline.body.revision as number;
+
+    const poll = http()
+      .get(`/api/management/config?since=${since}`)
+      .set('Authorization', `Bearer ${managementToken}`);
+
+    const databaseUrl = process.env.DATABASE_URL;
+    if (!databaseUrl) {
+      throw new Error('DATABASE_URL is required');
+    }
+    const nextRevision = since + 1;
+    const replica = new pg.Client({ connectionString: databaseUrl });
+    await replica.connect();
+    try {
+      await replica.query('BEGIN');
+      await replica.query(`UPDATE settings_meta SET revision = $1::bigint WHERE id = 1`, [
+        String(nextRevision),
+      ]);
+      await replica.query(
+        `INSERT INTO setting_values (key, value)
+         VALUES ('PORT', '3099')
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+      );
+      await replica.query(`SELECT pg_notify($1, $2)`, [
+        'settings_changed',
+        JSON.stringify({ revision: nextRevision }),
+      ]);
+      await replica.query('COMMIT');
+    } finally {
+      await replica.end();
+    }
+
+    const pulled = await poll.expect(200);
+    expect(pulled.body.revision).toBe(nextRevision);
+    expect(pulled.body.values.PORT).toBe('3099');
   });
 
   it('ingests server operational events with management auth, dedup, and immutability', async () => {
