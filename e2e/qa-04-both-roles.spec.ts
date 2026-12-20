@@ -51,6 +51,8 @@ for (const viewport of viewports) {
         has: page.locator('code').filter({ hasText: /^PORT$/ }),
       });
       let portBefore = '3037';
+      let portChanged = false;
+      const importObjectId = `MY:${importedThumbprint}`;
 
       try {
         await loginAs(admin.email, admin.password);
@@ -65,6 +67,7 @@ for (const viewport of viewports) {
         await portSetting.locator('input[type="text"]').fill(adminPortValue);
         await portSetting.getByRole('button', { name: 'Сохранить' }).click();
         await expect(portSetting.getByTestId('value-PORT')).toHaveText(adminPortValue);
+        portChanged = true;
 
         await page.getByRole('button', { name: 'Выйти' }).click();
         await expect(page.getByRole('heading', { name: 'Вход' })).toBeVisible();
@@ -118,7 +121,7 @@ for (const viewport of viewports) {
         const importEvent = journalBody.items.find(
           (row) =>
             row.action === 'certificate.import' &&
-            row.objectId === `MY:${importedThumbprint}` &&
+            row.objectId === importObjectId &&
             row.actorEmail === operator.email,
         );
         expect(importEvent).toBeDefined();
@@ -129,14 +132,18 @@ for (const viewport of viewports) {
         const importRow = page.locator('article.journal-row').filter({
           has: page.locator('code').filter({ hasText: /^certificate\.import$/ }),
         });
-        await expect(importRow.filter({ hasText: operator.email })).toBeVisible();
+        await expect(
+          importRow.filter({ hasText: operator.email }).filter({ hasText: importObjectId }).first(),
+        ).toBeVisible();
       } finally {
-        const token = await adminApiToken(request);
-        const restore = await request.patch(`${apiBaseUrl}/api/settings`, {
-          headers: { Authorization: `Bearer ${token}` },
-          data: { key: 'PORT', value: portBefore },
-        });
-        expect(restore.ok()).toBe(true);
+        if (portChanged) {
+          const token = await adminApiToken(request);
+          const restore = await request.patch(`${apiBaseUrl}/api/settings`, {
+            headers: { Authorization: `Bearer ${token}` },
+            data: { key: 'PORT', value: portBefore },
+          });
+          expect(restore.ok()).toBe(true);
+        }
       }
     });
   });

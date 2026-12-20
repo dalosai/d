@@ -11,7 +11,7 @@ function formatOccurredAt(value: string): string {
 export function JournalEventRow({ item }: { item: AuditListItem }) {
   const occurred = formatOccurredAt(item.occurredAt);
   const actor = item.actorEmail ?? item.actorUserId;
-  const metaParts = [actor, item.objectType, occurred].filter(Boolean);
+  const metaParts = [actor, item.objectType, item.objectId, occurred].filter(Boolean);
 
   return (
     <article className="resource journal-row">
