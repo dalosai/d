@@ -4,6 +4,7 @@ import type { Sequelize } from 'sequelize-typescript';
 import type { SettingChange } from '../database/models/setting-change.model';
 import type { SettingValue } from '../database/models/setting-value.model';
 import type { SettingsMeta } from '../database/models/settings-meta.model';
+import { SettingsEncryptionService } from './settings-encryption.service';
 import { SettingsService } from './settings.service';
 
 describe('SettingsService', () => {
@@ -44,6 +45,15 @@ describe('SettingsService', () => {
   };
   const actor = { actorUserId: 'user-id', actorEmail: 'admin@example.com' };
   const audit = { record: jest.fn(async () => undefined) };
+  const encryption = {
+    encryptSecret: jest.fn((value: string) => `enc:v1:iv:tag:${value}`),
+    decryptSecret: jest.fn((stored: string) => {
+      if (stored.startsWith('enc:v1:')) {
+        return stored.slice('enc:v1:iv:tag:'.length);
+      }
+      return stored;
+    }),
+  };
 
   const service = new SettingsService(
     valueModel as unknown as typeof SettingValue,
@@ -51,6 +61,7 @@ describe('SettingsService', () => {
     changeModel as unknown as typeof SettingChange,
     sequelize as unknown as Sequelize,
     audit,
+    encryption as unknown as SettingsEncryptionService,
   );
 
   beforeEach(() => {
@@ -78,6 +89,8 @@ describe('SettingsService', () => {
     await expect(service.write('PORT', 'nope', actor)).rejects.toBeInstanceOf(BadRequestException);
 
     const secret = await service.write('API_KEYS', 'alpha,beta', actor);
+    expect(encryption.encryptSecret).toHaveBeenCalledWith('alpha,beta');
+    expect(values.get('API_KEYS')?.value).toBe('enc:v1:iv:tag:alpha,beta');
     expect(secret.revision).toBe(2);
     expect(secret.items.find((item) => item.key === 'API_KEYS')?.value).toBe('••••••••');
     expect(historyRows[1]).toMatchObject({

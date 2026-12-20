@@ -88,4 +88,26 @@ describe('validateEnv', () => {
   it('rejects a short JWT secret', () => {
     expect(() => validateEnv({ ...base, JWT_SECRET: 'short' })).toThrow(/JWT_SECRET/);
   });
+
+  it('requires SETTINGS_ENCRYPTION_KEY in production', () => {
+    expect(() => validateEnv({ ...base, NODE_ENV: 'production' })).toThrow(
+      /SETTINGS_ENCRYPTION_KEY/,
+    );
+  });
+
+  it('accepts a valid SETTINGS_ENCRYPTION_KEY', () => {
+    const env = validateEnv({
+      ...base,
+      SETTINGS_ENCRYPTION_KEY: 'd8062649ce7b0bf3d216d8617551494ab294ee6ec1eb3716f30e0085a9c7e4fc',
+    });
+    expect(env.SETTINGS_ENCRYPTION_KEY).toBe(
+      'd8062649ce7b0bf3d216d8617551494ab294ee6ec1eb3716f30e0085a9c7e4fc',
+    );
+  });
+
+  it('rejects an invalid SETTINGS_ENCRYPTION_KEY length', () => {
+    expect(() => validateEnv({ ...base, SETTINGS_ENCRYPTION_KEY: 'tooshort' })).toThrow(
+      /SETTINGS_ENCRYPTION_KEY/,
+    );
+  });
 });

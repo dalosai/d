@@ -6,6 +6,7 @@ import { SettingChange } from '../database/models/setting-change.model';
 import { SettingValue } from '../database/models/setting-value.model';
 import { SettingsMeta } from '../database/models/settings-meta.model';
 import { SettingsController } from './settings.controller';
+import { SettingsEncryptionService } from './settings-encryption.service';
 import { SettingsService } from './settings.service';
 
 @Module({
@@ -15,7 +16,7 @@ import { SettingsService } from './settings.service';
     SequelizeModule.forFeature([SettingValue, SettingsMeta, SettingChange]),
   ],
   controllers: [SettingsController],
-  providers: [SettingsService],
+  providers: [SettingsEncryptionService, SettingsService],
   exports: [SettingsService],
 })
 export class SettingsModule {}
