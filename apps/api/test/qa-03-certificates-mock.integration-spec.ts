@@ -209,9 +209,14 @@ describe('[QA-03] certificates on mock ServerManagement against PostgreSQL', () 
 
     const deleteSpy = jest.spyOn(server, 'deleteCertificate');
 
-    await httpAgent(app).delete(`/api/certificates/MY/${thumb}`).set(bearer(operator)).expect(403);
-
-    expect(deleteSpy).not.toHaveBeenCalled();
-    deleteSpy.mockRestore();
+    try {
+      await httpAgent(app)
+        .delete(`/api/certificates/MY/${thumb}`)
+        .set(bearer(operator))
+        .expect(403);
+      expect(deleteSpy).not.toHaveBeenCalled();
+    } finally {
+      deleteSpy.mockRestore();
+    }
   });
 });

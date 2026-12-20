@@ -3,11 +3,19 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import pg from 'pg';
+import { runMigrations } from '../src/database/migrator';
+import { requireDatabaseUrl, resetDatabase } from './helpers/integration-app';
 
 const execFileAsync = promisify(execFile);
 const scriptPath = path.join(__dirname, '..', 'scripts', 'seed-e2e-operator.cjs');
 
 describe('seed-e2e-operator', () => {
+  beforeAll(async () => {
+    const databaseUrl = requireDatabaseUrl();
+    await resetDatabase(databaseUrl);
+    await runMigrations(databaseUrl);
+  });
+
   it('clears external_subject when upserting a local operator', async () => {
     const databaseUrl =
       process.env.DATABASE_URL ?? 'postgresql://cryptoarm:cryptoarm@127.0.0.1:5432/cryptoarm_test';
