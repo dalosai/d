@@ -6,7 +6,6 @@ import {
   type OnModuleDestroy,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/sequelize';
-import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { Op } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
@@ -178,7 +177,7 @@ export class SettingsService implements OnModuleDestroy {
           settingKey: key,
           secret: definition.secret,
           value: definition.secret ? null : stored,
-          valueHash: definition.secret ? hashSettingValue(stored) : null,
+          valueHash: definition.secret ? this.encryption.hashSecretForAudit(stored) : null,
         },
         { transaction },
       );
@@ -320,10 +319,6 @@ export class SettingsService implements OnModuleDestroy {
     const row = await this.meta.findByPk(1);
     return Number(row?.revision ?? 0);
   }
-}
-
-function hashSettingValue(value: string): string {
-  return createHash('sha256').update(value, 'utf8').digest('hex');
 }
 
 function toHistoryItem(row: SettingChange): SettingHistoryItem {

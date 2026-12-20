@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
-import { createHash } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import type { Sequelize } from 'sequelize-typescript';
+import { hashSettingSecretValue } from './settings-encryption';
 import type { SettingChange } from '../database/models/setting-change.model';
 import type { SettingValue } from '../database/models/setting-value.model';
 import type { SettingsMeta } from '../database/models/settings-meta.model';
@@ -45,6 +46,7 @@ describe('SettingsService', () => {
   };
   const actor = { actorUserId: 'user-id', actorEmail: 'admin@example.com' };
   const audit = { record: jest.fn(async () => undefined) };
+  const encryptionKey = randomBytes(32);
   const encryption = {
     encryptSecret: jest.fn((value: string) => `enc:v1:iv:tag:${value}`),
     decryptSecret: jest.fn((stored: string) => {
@@ -53,6 +55,7 @@ describe('SettingsService', () => {
       }
       return stored;
     }),
+    hashSecretForAudit: jest.fn((value: string) => hashSettingSecretValue(value, encryptionKey)),
   };
 
   const service = new SettingsService(
@@ -97,8 +100,10 @@ describe('SettingsService', () => {
       settingKey: 'API_KEYS',
       secret: true,
       value: null,
-      valueHash: createHash('sha256').update('alpha,beta', 'utf8').digest('hex'),
+      valueHash: hashSettingSecretValue('alpha,beta', encryptionKey),
     });
+    expect(historyRows[1].valueHash).not.toBe('alpha,beta');
+    expect(encryption.hashSecretForAudit).toHaveBeenCalledWith('alpha,beta');
     expect((await service.reveal('API_KEYS')).value).toBe('alpha,beta');
 
     const kept = await service.write('API_KEYS', '   ', actor);

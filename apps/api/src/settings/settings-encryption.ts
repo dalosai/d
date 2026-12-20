@@ -1,9 +1,12 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from 'node:crypto';
 
 export const ENCRYPTED_VALUE_PREFIX = 'enc:v1';
+export const SETTING_SECRET_HASH_PREFIX = 'hmac-v1';
 
 const IV_BYTES = 12;
 const KEY_BYTES = 32;
+const GCM_AUTH_TAG_BYTES = 16;
+const SETTING_SECRET_HASH_CONTEXT = 'setting-secret-hash:v1';
 
 const DEV_FALLBACK_KEY = createHash('sha256')
   .update('cryptoarm-admin-settings-encryption-dev-fallback-v1', 'utf8')
@@ -44,6 +47,16 @@ export function isEncryptedSettingValue(stored: string): boolean {
   return stored.startsWith(`${ENCRYPTED_VALUE_PREFIX}:`);
 }
 
+export function deriveSettingSecretHashKey(encryptionKey: Buffer): Buffer {
+  return createHmac('sha256', encryptionKey).update(SETTING_SECRET_HASH_CONTEXT, 'utf8').digest();
+}
+
+export function hashSettingSecretValue(plaintext: string, encryptionKey: Buffer): string {
+  const subkey = deriveSettingSecretHashKey(encryptionKey);
+  const hex = createHmac('sha256', subkey).update(plaintext, 'utf8').digest('hex');
+  return `${SETTING_SECRET_HASH_PREFIX}:${hex}`;
+}
+
 export function encryptSettingValue(plaintext: string, key: Buffer): string {
   const iv = randomBytes(IV_BYTES);
   const cipher = createCipheriv('aes-256-gcm', key, iv);
@@ -72,7 +85,10 @@ export function decryptSettingValue(stored: string, key: Buffer): string {
   if (iv.length !== IV_BYTES) {
     throw new SettingsEncryptionError('Invalid encrypted setting IV');
   }
-  const decipher = createDecipheriv('aes-256-gcm', key, iv);
+  if (tag.length !== GCM_AUTH_TAG_BYTES) {
+    throw new SettingsEncryptionError('Invalid encrypted setting auth tag');
+  }
+  const decipher = createDecipheriv('aes-256-gcm', key, iv, { authTagLength: GCM_AUTH_TAG_BYTES });
   decipher.setAuthTag(tag);
   try {
     return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');

@@ -4,6 +4,10 @@ import { Test } from '@nestjs/testing';
 import * as argon2 from 'argon2';
 import { createHash } from 'node:crypto';
 import request from 'supertest';
+import {
+  decodeSettingsEncryptionKey,
+  hashSettingSecretValue,
+} from '../src/settings/settings-encryption';
 import type { Sequelize } from 'sequelize-typescript';
 import { maskSecret } from '@cryptoarm/contracts';
 import { AppModule } from '../src/app.module';
@@ -11,6 +15,13 @@ import { AppConfigService } from '../src/config/app-config.service';
 import { configureApp } from '../src/configure-app';
 import { createSequelize, runMigrations } from '../src/database/migrator';
 import { User } from '../src/database/models/user.model';
+
+function integrationEncryptionKey(): Buffer {
+  const raw =
+    process.env.SETTINGS_ENCRYPTION_KEY ??
+    'd8062649ce7b0bf3d216d8617551494ab294ee6ec1eb3716f30e0085a9c7e4fc';
+  return decodeSettingsEncryptionKey(raw);
+}
 
 describe('settings store against PostgreSQL', () => {
   let app: INestApplication;
@@ -162,9 +173,12 @@ describe('settings store against PostgreSQL', () => {
       key: 'API_KEYS',
       secret: true,
       value: null,
-      valueHash: createHash('sha256').update('secret-key', 'utf8').digest('hex'),
+      valueHash: hashSettingSecretValue('secret-key', integrationEncryptionKey()),
     });
     expect(JSON.stringify(secretHistory.body)).not.toContain('secret-key');
+    expect(secretHistory.body.items[0].valueHash).not.toBe(
+      createHash('sha256').update('secret-key', 'utf8').digest('hex'),
+    );
 
     const sequelize = app.get<Sequelize>(getConnectionToken());
     await sequelize.query(
