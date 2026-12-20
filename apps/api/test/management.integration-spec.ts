@@ -4,7 +4,7 @@ import { getModelToken } from '@nestjs/sequelize';
 import { Test } from '@nestjs/testing';
 import * as argon2 from 'argon2';
 import type { Sequelize } from 'sequelize-typescript';
-import request from 'supertest';
+import request, { type Response } from 'supertest';
 import { AppModule } from '../src/app.module';
 import { AuditService } from '../src/audit/audit.service';
 import { AppConfigService } from '../src/config/app-config.service';
@@ -16,6 +16,41 @@ import { AuditEvent } from '../src/database/models/audit-event.model';
 import { SERVER_EVENT_JOURNAL_METADATA_MAX_BYTES } from '../src/management/server-event-ingest.constants';
 
 const managementToken = process.env.MANAGEMENT_TOKEN ?? 'integration-mgmt-token-ok';
+
+function managementAuth(): { Authorization: string } {
+  return { Authorization: `Bearer ${managementToken}` };
+}
+
+function startManagementLongPoll(
+  httpClient: () => request.SuperTest<request.Test>,
+  sinceRevision: number,
+): {
+  promise: Promise<Response>;
+  started: Promise<void>;
+} {
+  let startedResolve!: () => void;
+  const started = new Promise<void>((resolve) => {
+    startedResolve = resolve;
+  });
+  const promise = new Promise<Response>((resolve, reject) => {
+    httpClient()
+      .get(`/api/management/config?since=${sinceRevision}`)
+      .set(managementAuth())
+      .end((error, response) => {
+        if (error) {
+          reject(error);
+          return;
+        }
+        if (!response) {
+          reject(new Error('long-poll response missing'));
+          return;
+        }
+        resolve(response);
+      });
+    startedResolve();
+  });
+  return { promise, started };
+}
 
 describe('management config against PostgreSQL', () => {
   let app: INestApplication;
@@ -119,9 +154,13 @@ describe('management config against PostgreSQL', () => {
       .expect(200);
     const since = baseline.body.revision as number;
 
-    const poll = http()
-      .get(`/api/management/config?since=${since}`)
-      .set('Authorization', `Bearer ${managementToken}`);
+    const longPoll = startManagementLongPoll(http, since);
+    await longPoll.started;
+    const stillWaiting = await Promise.race([
+      longPoll.promise.then(() => 'completed' as const),
+      new Promise<'pending'>((resolve) => setTimeout(() => resolve('pending'), 250)),
+    ]);
+    expect(stillWaiting).toBe('pending');
 
     const databaseUrl = process.env.DATABASE_URL;
     if (!databaseUrl) {
@@ -149,7 +188,8 @@ describe('management config against PostgreSQL', () => {
       await replica.end();
     }
 
-    const pulled = await poll.expect(200);
+    const pulled = await longPoll.promise;
+    expect(pulled.status).toBe(200);
     expect(pulled.body.revision).toBe(nextRevision);
     expect(pulled.body.values.PORT).toBe('3099');
   });

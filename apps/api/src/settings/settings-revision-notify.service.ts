@@ -23,6 +23,7 @@ export class SettingsRevisionNotifyService implements OnModuleInit, OnModuleDest
   private reconnectTimer: NodeJS.Timeout | null = null;
   private reconnectDelayMs = INITIAL_RECONNECT_MS;
   private stopped = false;
+  private connectionLost = false;
   private listenLoop: Promise<void> | null = null;
 
   constructor(
@@ -74,7 +75,7 @@ export class SettingsRevisionNotifyService implements OnModuleInit, OnModuleDest
     const client = this.client;
     this.client = null;
     if (client) {
-      client.removeAllListeners();
+      this.detachClient(client);
       try {
         await client.query(`UNLISTEN ${SETTINGS_CHANGED_CHANNEL}`);
       } catch (error) {
@@ -135,6 +136,7 @@ export class SettingsRevisionNotifyService implements OnModuleInit, OnModuleDest
     client.on('error', (error) => {
       this.logger.warn(`SETTINGS_CHANGED LISTEN client error: ${error.message}`);
       if (!this.stopped) {
+        this.connectionLost = true;
         this.scheduleReconnect();
       }
     });
@@ -142,6 +144,7 @@ export class SettingsRevisionNotifyService implements OnModuleInit, OnModuleDest
     client.on('end', () => {
       if (!this.stopped) {
         this.logger.warn('SETTINGS_CHANGED LISTEN connection ended; reconnecting');
+        this.connectionLost = true;
         this.scheduleReconnect();
       }
     });
@@ -150,6 +153,10 @@ export class SettingsRevisionNotifyService implements OnModuleInit, OnModuleDest
       await client.connect();
       await client.query(`LISTEN ${SETTINGS_CHANGED_CHANNEL}`);
       this.reconnectDelayMs = INITIAL_RECONNECT_MS;
+      if (this.connectionLost) {
+        this.connectionLost = false;
+        this.revisionEvents.emit('change', 'wake');
+      }
       this.logger.log(`Listening for Postgres NOTIFY on channel ${SETTINGS_CHANGED_CHANNEL}`);
     } catch (error) {
       this.logger.warn(
@@ -167,11 +174,16 @@ export class SettingsRevisionNotifyService implements OnModuleInit, OnModuleDest
     if (!client) {
       return;
     }
-    client.removeAllListeners();
+    this.detachClient(client);
     try {
       await client.end();
     } catch {
       // ignore
     }
+  }
+
+  private detachClient(client: pg.Client): void {
+    client.removeAllListeners();
+    client.on('error', () => {});
   }
 }

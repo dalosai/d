@@ -53,27 +53,33 @@ describe('SettingsRevisionNotifyService', () => {
 
   it('schedules reconnect with backoff after connection loss and stops on destroy', async () => {
     jest.useFakeTimers();
-    const client = new MockPgClient();
-    const service = createService(client);
-    const clients: MockPgClient[] = [client];
+    const service = new SettingsRevisionNotifyService(config, sequelize);
+    const clients: MockPgClient[] = [];
     jest.spyOn(service, 'createListenClient').mockImplementation(() => {
       const next = new MockPgClient();
       clients.push(next);
       return next as unknown as import('pg').Client;
     });
 
+    const wakeHandler = jest.fn();
+    service.on('change', wakeHandler);
+
     service.onModuleInit();
-    await Promise.resolve();
+    for (let i = 0; i < 3; i += 1) {
+      await Promise.resolve();
+    }
 
     const first = clients[0];
     first.emit('end');
 
     jest.advanceTimersByTime(250);
-    await Promise.resolve();
-    await Promise.resolve();
+    for (let i = 0; i < 5; i += 1) {
+      await Promise.resolve();
+    }
 
     expect(clients.length).toBeGreaterThan(1);
     expect(clients[1].connect).toHaveBeenCalled();
+    expect(wakeHandler).toHaveBeenCalledWith('wake');
 
     await service.onModuleDestroy();
     jest.runOnlyPendingTimers();
