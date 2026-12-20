@@ -2,7 +2,7 @@ import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { CertStore } from '@cryptoarm/contracts';
 import { demoStore } from './store';
 
-type ApiFailure = { status: number; message: string };
+type ApiFailure = { status: number; message: string; code?: string };
 
 function readAuth(request: Request): string | null {
   return request.headers.get('authorization');
@@ -10,7 +10,11 @@ function readAuth(request: Request): string | null {
 
 function jsonError(error: ApiFailure) {
   return HttpResponse.json(
-    { message: error.message, statusCode: error.status },
+    {
+      message: error.message,
+      statusCode: error.status,
+      ...(error.code ? { code: error.code } : {}),
+    },
     { status: error.status },
   );
 }

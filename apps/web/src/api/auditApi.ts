@@ -21,13 +21,20 @@ export const auditApi = {
   exportCsv: async (
     filters: JournalListFilters,
     { token, signal }: { token: string | null; signal?: AbortSignal },
-  ): Promise<void> => {
+  ): Promise<{ truncated: boolean; limit: number | null }> => {
     const url = buildCursorPageUrl('/api/audit-events/export', {
       cursor: null,
       limit: 1,
       params: journalFilterParams(filters),
     });
-    const blob = await apiDownload(url, { token, signal });
+    const { blob, headers } = await apiDownload(url, { token, signal });
     downloadBlob(blob, 'audit-events.csv');
+    const truncated = headers.get('X-Export-Truncated') === 'true';
+    const limitRaw = headers.get('X-Export-Limit');
+    const limit =
+      limitRaw !== null && limitRaw !== '' && Number.isFinite(Number(limitRaw))
+        ? Number(limitRaw)
+        : null;
+    return { truncated, limit };
   },
 };

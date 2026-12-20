@@ -147,7 +147,9 @@
     "filterTo": "To",
     "exportCsv": "Export CSV",
     "exportFailed": "Could not export the journal",
-    "exportForbidden": "You do not have permission to export the journal"
+    "exportForbidden": "You do not have permission to export the journal",
+    "exportTruncated": "The export does not include every matching entry because of the row limit.",
+    "exportTruncatedWithLimit": "The export is limited to {{limit}} rows; not every matching entry is included."
   },
   "list": {
     "loading": "Loading…",
@@ -167,6 +169,10 @@
     "enable": "Enable",
     "disableConfirm": "Disable «{{email}}»? They will not be able to sign in.",
     "disableConfirmYes": "Disable",
+    "enableConfirm": "Re-enable «{{email}}»? They will be able to sign in again.",
+    "enableConfirmYes": "Enable",
+    "roleChangeConfirm": "Assign the «{{role}}» role to «{{email}}»?",
+    "roleChangeConfirmYes": "Change role",
     "actionFailed": "The action failed",
     "self": "you",
     "errors": {
