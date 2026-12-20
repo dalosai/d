@@ -5,7 +5,10 @@ import { hashSettingSecretValue } from './settings-encryption';
 import type { SettingChange } from '../database/models/setting-change.model';
 import type { SettingValue } from '../database/models/setting-value.model';
 import type { SettingsMeta } from '../database/models/settings-meta.model';
+import { EventEmitter } from 'node:events';
 import { SettingsEncryptionService } from './settings-encryption.service';
+import type { SettingsRevisionChange } from './settings-revision-notify';
+import type { SettingsRevisionNotifyService } from './settings-revision-notify.service';
 import { SettingsService } from './settings.service';
 
 describe('SettingsService', () => {
@@ -58,6 +61,18 @@ describe('SettingsService', () => {
     hashSecretForAudit: jest.fn((value: string) => hashSettingSecretValue(value, encryptionKey)),
   };
 
+  const revisionEvents = new EventEmitter();
+  const revisionNotify = {
+    on: (event: 'change', handler: (revision: SettingsRevisionChange) => void) =>
+      revisionEvents.on(event, handler),
+    off: (event: 'change', handler: (revision: SettingsRevisionChange) => void) =>
+      revisionEvents.off(event, handler),
+    removeAllListeners: () => revisionEvents.removeAllListeners(),
+    notifyInTransaction: jest.fn(async (_transaction: unknown, revision: number) => {
+      revisionEvents.emit('change', revision);
+    }),
+  };
+
   const service = new SettingsService(
     valueModel as unknown as typeof SettingValue,
     metaModel as unknown as typeof SettingsMeta,
@@ -65,6 +80,7 @@ describe('SettingsService', () => {
     sequelize as unknown as Sequelize,
     audit,
     encryption as unknown as SettingsEncryptionService,
+    revisionNotify as unknown as SettingsRevisionNotifyService,
   );
 
   beforeEach(() => {
