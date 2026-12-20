@@ -20,6 +20,7 @@ export function JournalPage() {
   const [committedFilters, setCommittedFilters] = useState<JournalListFilters>(emptyJournalFilters);
   const [exportBusy, setExportBusy] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [exportTruncatedWarning, setExportTruncatedWarning] = useState<string | null>(null);
 
   const canExport = user ? hasPermission(user.role, 'journal.export') : false;
 
@@ -38,8 +39,16 @@ export function JournalPage() {
   const exportCsv = async () => {
     setExportBusy(true);
     setExportError(null);
+    setExportTruncatedWarning(null);
     try {
-      await auditApi.exportCsv(committedFilters, { token });
+      const result = await auditApi.exportCsv(committedFilters, { token });
+      if (result.truncated) {
+        setExportTruncatedWarning(
+          result.limit !== null
+            ? t('journal.exportTruncatedWithLimit', { limit: result.limit })
+            : t('journal.exportTruncated'),
+        );
+      }
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 403) {
         setExportError(t('journal.exportForbidden'));
@@ -66,6 +75,11 @@ export function JournalPage() {
         ) : null}
       </header>
       <p className="muted">{t('journal.lead')}</p>
+      {exportTruncatedWarning ? (
+        <p className="hint" role="status">
+          {exportTruncatedWarning}
+        </p>
+      ) : null}
       {exportError ? (
         <p className="alert" role="alert">
           {exportError}

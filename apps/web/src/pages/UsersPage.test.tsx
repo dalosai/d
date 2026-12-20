@@ -120,6 +120,7 @@ describe('UsersPage', () => {
 
     const roleSelect = screen.getAllByLabelText('Роль')[0];
     await user.selectOptions(roleSelect, 'OPERATOR');
+    await user.click(screen.getByRole('button', { name: 'Сменить роль' }));
 
     await waitFor(() => {
       const patchCall = fetchMock.mock.calls.find(

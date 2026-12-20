@@ -1,4 +1,6 @@
 import {
+  CERTIFICATE_IMPORT_CA_FORBIDDEN_CODE,
+  CERTIFICATE_IMPORT_PAYLOAD_TOO_LARGE_CODE,
   CERT_STORES,
   canImportCertificateToStore,
   certificateImportPayloadTooLarge,
@@ -199,6 +201,10 @@ export class DemoStore {
     if (!userId) {
       return { ok: false as const, status: 401 };
     }
+    const user = this.users.find((row) => row.id === userId);
+    if (!user || user.disabled) {
+      return { ok: false as const, status: 401 };
+    }
     return {
       ok: true as const,
       body: {
@@ -363,14 +369,22 @@ export class DemoStore {
       throw { status: 400, message: 'Invalid store' };
     }
     if (!canImportCertificateToStore(actor.role, body.store)) {
-      throw { status: 403, message: 'Forbidden' };
+      throw {
+        status: 403,
+        message: 'Certificate import into this store is not allowed',
+        code: CERTIFICATE_IMPORT_CA_FORBIDDEN_CODE,
+      };
     }
     const der = bytesFromBase64(body.derBase64);
     if (der.length === 0) {
       throw { status: 400, message: 'Invalid certificate payload' };
     }
     if (certificateImportPayloadTooLarge(der.length)) {
-      throw { status: 400, message: 'Certificate import payload is too large' };
+      throw {
+        status: 400,
+        message: 'Certificate import payload is too large',
+        code: CERTIFICATE_IMPORT_PAYLOAD_TOO_LARGE_CODE,
+      };
     }
     const thumbprintSha1 = await sha1Hex(der);
     const thumbprintSha256 = await sha256Hex(der);

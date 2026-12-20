@@ -300,4 +300,50 @@ describe('JournalPage', () => {
     click.mockRestore();
     vi.unstubAllGlobals();
   });
+
+  it('shows a warning when the export response is truncated', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (input: RequestInfo, _init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/export')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers({
+            'X-Export-Truncated': 'true',
+            'X-Export-Limit': '10000',
+          }),
+          blob: async () => new Blob(['id,action\n'], { type: 'text/csv' }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ items: [loginEvent], nextCursor: null }),
+      };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    Object.defineProperty(URL, 'createObjectURL', {
+      value: vi.fn(() => 'blob:mock'),
+      configurable: true,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      value: vi.fn(),
+      configurable: true,
+    });
+
+    render(
+      <I18nextProvider i18n={i18n}>
+        <JournalPage />
+      </I18nextProvider>,
+    );
+
+    await screen.findByRole('heading', { name: 'Журнал' });
+    await user.click(screen.getByRole('button', { name: 'Экспорт CSV' }));
+    expect(
+      await screen.findByText(/В выгрузку попали не все записи: лимит — 10000 строк/),
+    ).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
 });

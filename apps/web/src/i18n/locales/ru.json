@@ -147,7 +147,9 @@
     "filterTo": "По",
     "exportCsv": "Экспорт CSV",
     "exportFailed": "Не удалось экспортировать журнал",
-    "exportForbidden": "Нет прав на экспорт журнала"
+    "exportForbidden": "Нет прав на экспорт журнала",
+    "exportTruncated": "В выгрузку попали не все записи: действует лимит на число строк.",
+    "exportTruncatedWithLimit": "В выгрузку попали не все записи: лимит — {{limit}} строк."
   },
   "list": {
     "loading": "Загрузка…",
@@ -167,6 +169,10 @@
     "enable": "Включить",
     "disableConfirm": "Отключить «{{email}}»? Вход в консоль будет недоступен.",
     "disableConfirmYes": "Отключить",
+    "enableConfirm": "Снова включить «{{email}}»? Доступ к консоли будет восстановлен.",
+    "enableConfirmYes": "Включить",
+    "roleChangeConfirm": "Назначить роль «{{role}}» для «{{email}}»?",
+    "roleChangeConfirmYes": "Сменить роль",
     "actionFailed": "Не удалось выполнить действие",
     "self": "вы",
     "errors": {

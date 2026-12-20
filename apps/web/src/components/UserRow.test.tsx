@@ -73,9 +73,66 @@ describe('UserRow', () => {
 
     const roleSelect = screen.getByLabelText('Роль');
     await user.selectOptions(roleSelect, 'OPERATOR');
+    const rolePanel = screen.getByRole('group', {
+      name: /Назначить роль «Оператор» для «operator@example.com»/,
+    });
+    await user.click(within(rolePanel).getByRole('button', { name: 'Сменить роль' }));
     expect(
       await screen.findByText('Нельзя изменить последнего активного администратора'),
     ).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it('asks for confirmation before a role change', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ ...operatorUser, role: 'ADMIN' }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <I18nextProvider i18n={i18n}>
+        <UserRow user={operatorUser} currentUserId="admin-1" token="token" onChanged={() => {}} />
+      </I18nextProvider>,
+    );
+
+    await user.selectOptions(screen.getByLabelText('Роль'), 'ADMIN');
+    const panel = screen.getByRole('group', {
+      name: /Назначить роль «Администратор» для «operator@example.com»/,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    await user.click(within(panel).getByRole('button', { name: 'Сменить роль' }));
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalled();
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it('asks for confirmation before enable', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ ...operatorUser, disabled: false }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    const disabledUser = { ...operatorUser, disabled: true };
+
+    render(
+      <I18nextProvider i18n={i18n}>
+        <UserRow user={disabledUser} currentUserId="admin-1" token="token" onChanged={() => {}} />
+      </I18nextProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Включить' }));
+    const panel = screen.getByRole('group', {
+      name: /Снова включить «operator@example.com»/,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    await user.click(within(panel).getByRole('button', { name: 'Включить' }));
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalled();
+    });
     vi.unstubAllGlobals();
   });
 });

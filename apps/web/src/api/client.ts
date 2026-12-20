@@ -151,10 +151,15 @@ export function fetchCursorPage<T>(
   });
 }
 
+export type ApiDownloadResult = {
+  blob: Blob;
+  headers: Headers;
+};
+
 export async function apiDownload(
   path: string,
   init: { token?: string | null; signal?: AbortSignal; retried?: boolean } = {},
-): Promise<Blob> {
+): Promise<ApiDownloadResult> {
   const token = init.token === undefined ? getAccessToken() : init.token;
   const headers = new Headers();
   if (token) {
@@ -167,7 +172,7 @@ export async function apiDownload(
     credentials: 'include',
   });
   if (response.ok) {
-    return response.blob();
+    return { blob: await response.blob(), headers: response.headers };
   }
   if (response.status === 401 && token && !init.retried && !path.startsWith('/api/auth/refresh')) {
     try {

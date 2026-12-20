@@ -18,6 +18,7 @@ async function main() {
        ON CONFLICT (email) DO UPDATE SET
          password_hash = EXCLUDED.password_hash,
          role = 'OPERATOR',
+         external_subject = NULL,
          disabled_at = NULL,
          updated_at = NOW()`,
       [randomUUID(), email, passwordHash],
