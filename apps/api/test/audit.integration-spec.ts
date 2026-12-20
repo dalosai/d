@@ -264,6 +264,14 @@ describe('immutable journal', () => {
     ).toBe(true);
   });
 
+  it('rejects truncate on audit_events and setting_changes', async () => {
+    const sequelize = app.get<Sequelize>(getConnectionToken());
+    await expect(sequelize.query('TRUNCATE audit_events')).rejects.toThrow(/truncated|truncate/i);
+    await expect(sequelize.query('TRUNCATE setting_changes')).rejects.toThrow(
+      /truncated|truncate/i,
+    );
+  });
+
   it('rejects a legacy hash when the row carries ip or user agent', async () => {
     const events = app.get<typeof AuditEvent>(getModelToken(AuditEvent));
     const tail = await events.findOne({
@@ -301,14 +309,6 @@ describe('immutable journal', () => {
       ok: false,
       reason: 'hash mismatch',
     });
-  });
-
-  it('rejects truncate on audit_events and setting_changes', async () => {
-    const sequelize = app.get<Sequelize>(getConnectionToken());
-    await expect(sequelize.query('TRUNCATE audit_events')).rejects.toThrow(/truncated|truncate/i);
-    await expect(sequelize.query('TRUNCATE setting_changes')).rejects.toThrow(
-      /truncated|truncate/i,
-    );
   });
 });
 

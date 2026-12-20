@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
+import type request from 'supertest';
 import { bootIntegrationApp } from './helpers/integration-app';
 import { bearer, httpAgent, loginAccessToken, seedLocalUser } from './helpers/local-session';
 
@@ -7,6 +8,39 @@ const managementToken = process.env.MANAGEMENT_TOKEN ?? 'integration-mgmt-token-
 
 function managementAuth(): { Authorization: string } {
   return { Authorization: `Bearer ${managementToken}` };
+}
+
+const CONFIG_LONG_POLL_MS = 30_000;
+
+function startManagementLongPoll(
+  app: INestApplication,
+  sinceRevision: number,
+): {
+  promise: Promise<request.Response>;
+  started: Promise<void>;
+} {
+  let startedResolve!: () => void;
+  const started = new Promise<void>((resolve) => {
+    startedResolve = resolve;
+  });
+  const promise = new Promise<request.Response>((resolve, reject) => {
+    httpAgent(app)
+      .get(`/api/management/config?since=${sinceRevision}`)
+      .set(managementAuth())
+      .end((error, response) => {
+        if (error) {
+          reject(error);
+          return;
+        }
+        if (!response) {
+          reject(new Error('long-poll response missing'));
+          return;
+        }
+        resolve(response);
+      });
+    startedResolve();
+  });
+  return { promise, started };
 }
 
 describe('[QA-02] settings write, history, and pull contract against PostgreSQL', () => {
@@ -35,8 +69,15 @@ describe('[QA-02] settings write, history, and pull contract against PostgreSQL'
       .expect(200);
     expect(baseline.body.revision).toBe(0);
 
-    const longPoll = httpAgent(app).get('/api/management/config?since=0').set(managementAuth());
+    const longPoll = startManagementLongPoll(app, 0);
+    await longPoll.started;
+    const stillWaiting = await Promise.race([
+      longPoll.promise.then(() => 'completed' as const),
+      new Promise<'pending'>((resolve) => setTimeout(() => resolve('pending'), 250)),
+    ]);
+    expect(stillWaiting).toBe('pending');
 
+    const writeStartedAt = Date.now();
     const firstWrite = await httpAgent(app)
       .patch('/api/settings')
       .set(bearer(admin))
@@ -44,7 +85,11 @@ describe('[QA-02] settings write, history, and pull contract against PostgreSQL'
       .expect(200);
     expect(firstWrite.body.revision).toBe(1);
 
-    const afterPoll = await longPoll.expect(200);
+    const afterPoll = await longPoll.promise;
+    const pollElapsedMs = Date.now() - writeStartedAt;
+    expect(pollElapsedMs).toBeLessThan(5_000);
+    expect(pollElapsedMs).toBeLessThan(CONFIG_LONG_POLL_MS);
+    expect(afterPoll.status).toBe(200);
     expect(afterPoll.body.revision).toBe(1);
     expect(afterPoll.body.values.PORT).toBe('3042');
 
