@@ -13,6 +13,7 @@ import {
   readFileAsDerBase64,
   type CertificateImportBody,
 } from '../api/certificatesApi';
+import { Icon } from './Icon';
 
 interface CertificateImportFormProps {
   role: Role;
@@ -93,12 +94,13 @@ export function CertificateImportForm({ role, token, onImported }: CertificateIm
 
   return (
     <form
-      className="cert-import"
+      className="cert-import panel-card section-card"
       onSubmit={(event) => void submit(event)}
       onReset={resetForm}
       aria-labelledby={`${formId}-heading`}
     >
       <h2 id={`${formId}-heading`} className="cert-section-title">
+        <Icon name="file_upload" size={22} aria-hidden />
         {t('certificates.importTitle')}
       </h2>
       <p className="hint">{t('certificates.importLead')}</p>
@@ -145,9 +147,11 @@ export function CertificateImportForm({ role, token, onImported }: CertificateIm
       ) : null}
       <div className="cert-import-actions">
         <button type="submit" className="primary cert-import-submit" disabled={busy}>
+          <Icon name="upload" size={20} aria-hidden />
           {busy ? t('certificates.importing') : t('certificates.import')}
         </button>
-        <button type="reset" className="secondary" disabled={busy}>
+        <button type="reset" disabled={busy}>
+          <Icon name="undo" size={18} aria-hidden />
           {t('certificates.importReset')}
         </button>
       </div>

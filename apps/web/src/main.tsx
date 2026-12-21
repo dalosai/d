@@ -6,7 +6,7 @@ import { AuthProvider } from './auth/AuthProvider';
 import { isDemoMode } from './demo/isDemoMode';
 import { ThemeProvider } from './theme/ThemeProvider';
 import './i18n';
-import './theme/theme.css';
+import './styles/index.css';
 
 function routerBasename(): string | undefined {
   const base = import.meta.env.BASE_URL;

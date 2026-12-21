@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { JournalListFilters } from '../api/audit-types';
+import { Icon } from './Icon';
 
 export const JOURNAL_FILTER_DEBOUNCE_MS = 300;
 
@@ -46,12 +47,15 @@ export function JournalFilters({ value, onChange, onCommittedChange }: JournalFi
       <legend className="sr-only">{t('journal.filtersLegend')}</legend>
       <label>
         {t('journal.search')}
-        <input
-          type="search"
-          value={draft.action ?? ''}
-          onChange={(event) => update({ action: event.target.value })}
-          autoComplete="off"
-        />
+        <span className="input-with-icon">
+          <Icon name="search" size={20} className="input-icon" aria-hidden />
+          <input
+            type="search"
+            value={draft.action ?? ''}
+            onChange={(event) => update({ action: event.target.value })}
+            autoComplete="off"
+          />
+        </span>
       </label>
       <label>
         {t('journal.filterActor')}

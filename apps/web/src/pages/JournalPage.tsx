@@ -12,6 +12,8 @@ import {
   serializeJournalFilters,
 } from '../components/JournalFilters';
 import { JournalEventRow } from '../components/JournalEventRow';
+import { Icon } from '../components/Icon';
+import { PageTitle } from '../components/PageTitle';
 
 export function JournalPage() {
   const { t } = useTranslation();
@@ -67,9 +69,10 @@ export function JournalPage() {
   return (
     <section>
       <header className="page-header">
-        <h1>{t('journal.title')}</h1>
+        <PageTitle icon="history">{t('journal.title')}</PageTitle>
         {canExport ? (
           <button type="button" onClick={() => void exportCsv()} disabled={exportBusy}>
+            <Icon name="download" size={20} aria-hidden />
             {t('journal.exportCsv')}
           </button>
         ) : null}

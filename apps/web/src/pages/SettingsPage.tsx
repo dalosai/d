@@ -11,6 +11,8 @@ import { settingsApi } from '../api/settingsApi';
 import type { SettingSnapshotItem, SettingsSnapshot } from '../api/settings-types';
 import { useAuth } from '../auth/AuthProvider';
 import { SettingCard } from '../components/SettingCard';
+import { PageTitle } from '../components/PageTitle';
+import { Icon } from '../components/Icon';
 
 function itemMap(snapshot: SettingsSnapshot | null): Map<string, SettingSnapshotItem> {
   return new Map((snapshot?.items ?? []).map((item) => [item.key, item]));
@@ -76,7 +78,7 @@ export function SettingsPage() {
   if (loading && !snapshot) {
     return (
       <section>
-        <h1>{t('settings.title')}</h1>
+        <PageTitle icon="settings">{t('settings.title')}</PageTitle>
         <p role="status">{t('list.loading')}</p>
       </section>
     );
@@ -85,11 +87,12 @@ export function SettingsPage() {
   if (error) {
     return (
       <section>
-        <h1>{t('settings.title')}</h1>
+        <PageTitle icon="settings">{t('settings.title')}</PageTitle>
         <p className="alert" role="alert">
           {error}
         </p>
         <button type="button" onClick={() => void load(new AbortController().signal)}>
+          <Icon name="refresh" size={18} aria-hidden />
           {t('list.retry')}
         </button>
       </section>
@@ -98,7 +101,7 @@ export function SettingsPage() {
 
   return (
     <section>
-      <h1>{t('settings.title')}</h1>
+      <PageTitle icon="settings">{t('settings.title')}</PageTitle>
       <p className="muted">{t('settings.lead')}</p>
       {snapshot ? (
         <p className="hint">

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode, type ReactElement } from 'react';
 import type { CursorPage } from '@cryptoarm/contracts';
 import { useInfiniteCursor } from '../hooks/useInfiniteCursor';
+import { Icon } from './Icon';
 
 /** Quiet period before a new search string resets the cursor and reloads. */
 export const SEARCH_DEBOUNCE_MS = 300;
@@ -66,12 +67,15 @@ export function InfiniteList<T>({
       {filterBar ?? (
         <label>
           {labels.search}
-          <input
-            type="search"
-            value={q}
-            onChange={(event) => setQ(event.target.value)}
-            autoComplete="off"
-          />
+          <span className="input-with-icon">
+            <Icon name="search" size={20} className="input-icon" aria-hidden />
+            <input
+              type="search"
+              value={q}
+              onChange={(event) => setQ(event.target.value)}
+              autoComplete="off"
+            />
+          </span>
         </label>
       )}
       {list.loading && list.items.length === 0 ? <ListSkeleton /> : null}
@@ -84,11 +88,17 @@ export function InfiniteList<T>({
         <div className="alert" role="alert">
           <p>{labels.error}</p>
           <button type="button" onClick={list.retry}>
+            <Icon name="refresh" size={18} aria-hidden />
             {labels.retry}
           </button>
         </div>
       ) : null}
-      {!list.loading && !list.error && list.items.length === 0 ? <p>{labels.empty}</p> : null}
+      {!list.loading && !list.error && list.items.length === 0 ? (
+        <div className="empty-state">
+          <Icon name="inbox" size={40} aria-hidden />
+          <p>{labels.empty}</p>
+        </div>
+      ) : null}
       <ul className="list">
         {list.items.map((item) => (
           <li key={getItemKey(item)} className="list-row">

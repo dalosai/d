@@ -9,6 +9,7 @@ import type {
   SettingsSnapshot,
 } from '../api/settings-types';
 import { settingsValidationMessage } from '../settings/settingsValidationMessage';
+import { Icon } from './Icon';
 
 interface SettingCardProps {
   definition: SettingDefinition;
@@ -178,10 +179,12 @@ export function SettingCard({ definition, item, role, token, onSnapshot }: Setti
         <div className="setting-actions">
           {revealed !== null ? (
             <button type="button" onClick={() => setRevealed(null)}>
+              <Icon name="visibility_off" size={18} aria-hidden />
               {t('settings.hideSecret')}
             </button>
           ) : (
             <button type="button" onClick={() => void reveal()} disabled={revealing}>
+              <Icon name="visibility" size={18} aria-hidden />
               {revealing ? t('settings.revealing') : t('settings.reveal')}
             </button>
           )}
@@ -207,6 +210,7 @@ export function SettingCard({ definition, item, role, token, onSnapshot }: Setti
             </p>
           ) : null}
           <button type="submit" className="primary setting-save" disabled={saving || draft === ''}>
+            <Icon name="save" size={18} aria-hidden />
             {saving ? t('settings.saving') : t('settings.save')}
           </button>
         </form>
@@ -253,6 +257,7 @@ function SettingHistorySection({
         aria-expanded={historyOpen}
         onClick={toggleHistory}
       >
+        <Icon name="history" size={18} aria-hidden />
         {historyOpen ? t('settings.hideHistory') : t('settings.showHistory')}
       </button>
       {historyOpen ? (

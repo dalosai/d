@@ -12,6 +12,7 @@ import {
 } from '../components/CertificateListFilters';
 import { CertificateImportForm } from '../components/CertificateImportForm';
 import { InfiniteList } from '../components/InfiniteList';
+import { PageTitle } from '../components/PageTitle';
 
 export function CertificatesPage() {
   const { t } = useTranslation();
@@ -47,7 +48,7 @@ export function CertificatesPage() {
 
   return (
     <section>
-      <h1>{t('certificates.title')}</h1>
+      <PageTitle icon="workspace_premium">{t('certificates.title')}</PageTitle>
       <p className="muted">{t('certificates.lead')}</p>
       <CertificateImportForm role={user.role} token={token} onImported={refreshList} />
       <InfiniteList

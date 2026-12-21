@@ -5,6 +5,7 @@ import { usersApi } from '../api/usersApi';
 import { useAuth } from '../auth/AuthProvider';
 import { InfiniteList } from '../components/InfiniteList';
 import { UserRow } from '../components/UserRow';
+import { PageTitle } from '../components/PageTitle';
 
 export function UsersPage() {
   const { t } = useTranslation();
@@ -37,7 +38,7 @@ export function UsersPage() {
 
   return (
     <section>
-      <h1>{t('users.title')}</h1>
+      <PageTitle icon="group">{t('users.title')}</PageTitle>
       <p className="muted">{t('users.lead')}</p>
       <InfiniteList
         key={listKey}

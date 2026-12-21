@@ -184,7 +184,9 @@
     "OPERATOR": "Оператор"
   },
   "shell": {
-    "logout": "Выйти"
+    "logout": "Выйти",
+    "openMenu": "Открыть меню",
+    "closeMenu": "Закрыть меню"
   },
   "groups": {
     "licenses": "Лицензии",

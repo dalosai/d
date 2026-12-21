@@ -8,6 +8,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api/client';
 import { certificatesApi, downloadDerBase64 } from '../api/certificatesApi';
+import { Icon } from './Icon';
 
 interface CertificateCardProps {
   certificate: StoredCertificate;
@@ -23,7 +24,7 @@ function statusBadgeClass(status: CertificateStatus): string {
   if (status === 'expiring') {
     return 'badge cert-status-warning';
   }
-  return 'badge';
+  return 'badge cert-status-valid';
 }
 
 export function CertificateCard({ certificate, role, token, onChanged }: CertificateCardProps) {
@@ -102,6 +103,7 @@ export function CertificateCard({ certificate, role, token, onChanged }: Certifi
           aria-controls={detailsId}
           onClick={() => setOpen((value) => !value)}
         >
+          <Icon name={open ? 'expand_less' : 'expand_more'} size={18} aria-hidden />
           {open ? t('certificates.hideDetails') : t('certificates.showDetails')}
         </button>
       </div>
@@ -144,6 +146,7 @@ export function CertificateCard({ certificate, role, token, onChanged }: Certifi
           <div className="cert-actions">
             {canExport ? (
               <button type="button" onClick={() => void exportCert()} disabled={busy}>
+                <Icon name="download" size={18} aria-hidden />
                 {t('certificates.export')}
               </button>
             ) : null}
@@ -157,7 +160,13 @@ export function CertificateCard({ certificate, role, token, onChanged }: Certifi
                   <p id={`${cardId}-delete-prompt`} className="hint">
                     {t('certificates.deleteConfirm', { subject: certificate.subject })}
                   </p>
-                  <button type="button" onClick={() => void deleteCert()} disabled={busy}>
+                  <button
+                    type="button"
+                    className="danger"
+                    onClick={() => void deleteCert()}
+                    disabled={busy}
+                  >
+                    <Icon name="delete" size={18} aria-hidden />
                     {t('certificates.deleteConfirmYes')}
                   </button>
                   <button type="button" onClick={() => setDeleteConfirm(false)} disabled={busy}>
@@ -165,7 +174,13 @@ export function CertificateCard({ certificate, role, token, onChanged }: Certifi
                   </button>
                 </div>
               ) : (
-                <button type="button" onClick={() => setDeleteConfirm(true)} disabled={busy}>
+                <button
+                  type="button"
+                  className="danger"
+                  onClick={() => setDeleteConfirm(true)}
+                  disabled={busy}
+                >
+                  <Icon name="delete" size={18} aria-hidden />
                   {t('certificates.delete')}
                 </button>
               )
@@ -180,7 +195,13 @@ export function CertificateCard({ certificate, role, token, onChanged }: Certifi
                   <p id={`${cardId}-revoke-prompt`} className="hint">
                     {t('certificates.revokeConfirm', { subject: certificate.subject })}
                   </p>
-                  <button type="button" onClick={() => void revokeCert()} disabled={busy}>
+                  <button
+                    type="button"
+                    className="danger"
+                    onClick={() => void revokeCert()}
+                    disabled={busy}
+                  >
+                    <Icon name="block" size={18} aria-hidden />
                     {t('certificates.revokeConfirmYes')}
                   </button>
                   <button type="button" onClick={() => setRevokeConfirm(false)} disabled={busy}>
@@ -188,7 +209,13 @@ export function CertificateCard({ certificate, role, token, onChanged }: Certifi
                   </button>
                 </div>
               ) : (
-                <button type="button" onClick={() => setRevokeConfirm(true)} disabled={busy}>
+                <button
+                  type="button"
+                  className="danger"
+                  onClick={() => setRevokeConfirm(true)}
+                  disabled={busy}
+                >
+                  <Icon name="block" size={18} aria-hidden />
                   {t('certificates.revoke')}
                 </button>
               )

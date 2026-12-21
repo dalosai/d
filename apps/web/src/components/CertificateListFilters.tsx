@@ -2,6 +2,7 @@ import { CERT_STORES } from '@cryptoarm/contracts';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SEARCH_DEBOUNCE_MS } from './InfiniteList';
+import { Icon } from './Icon';
 
 export type CertificateListFilters = {
   store: '' | (typeof CERT_STORES)[number];
@@ -52,7 +53,10 @@ export function CertificateListFiltersBar({
     <fieldset className="certificate-list-filters">
       <legend className="sr-only">{t('certificates.filtersLegend')}</legend>
       <label>
-        {t('certificates.filterStore')}
+        <span className="field-label-row">
+          <Icon name="filter_list" size={18} aria-hidden />
+          {t('certificates.filterStore')}
+        </span>
         <select
           aria-label={t('certificates.filterStore')}
           value={draft.store}
@@ -70,12 +74,15 @@ export function CertificateListFiltersBar({
       </label>
       <label>
         {t('certificates.search')}
-        <input
-          type="search"
-          value={draft.q}
-          onChange={(event) => update({ q: event.target.value })}
-          autoComplete="off"
-        />
+        <span className="input-with-icon">
+          <Icon name="search" size={20} className="input-icon" aria-hidden />
+          <input
+            type="search"
+            value={draft.q}
+            onChange={(event) => update({ q: event.target.value })}
+            autoComplete="off"
+          />
+        </span>
       </label>
     </fieldset>
   );
