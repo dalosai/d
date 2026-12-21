@@ -27,12 +27,21 @@ function fallbackItem(definition: SettingDefinition): SettingSnapshotItem {
   };
 }
 
+function initialExpandedGroups(): Record<string, boolean> {
+  return Object.fromEntries(SETTING_GROUPS.map((group) => [group, true]));
+}
+
 export function SettingsPage() {
   const { t } = useTranslation();
   const { user, token } = useAuth();
   const [snapshot, setSnapshot] = useState<SettingsSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [expandedGroups, setExpandedGroups] = useState(initialExpandedGroups);
+
+  const toggleGroup = useCallback((group: string) => {
+    setExpandedGroups((current) => ({ ...current, [group]: !current[group] }));
+  }, []);
 
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -110,22 +119,46 @@ export function SettingsPage() {
       ) : null}
       {SETTING_GROUPS.map((group) => {
         const items = SERVER_SETTINGS.filter((item) => item.group === group);
+        const expanded = expandedGroups[group] ?? true;
+        const panelId = `settings-group-${group}`;
+        const title = t(`groups.${group}`);
         return (
           <section className="setting-group" key={group}>
-            <h2>{t(`groups.${group}`)}</h2>
-            {items.map((definition) => {
-              const item = values.get(definition.key) ?? fallbackItem(definition);
-              return (
-                <SettingCard
-                  key={definition.key}
-                  definition={definition}
-                  item={item}
-                  role={user.role}
-                  token={token}
-                  onSnapshot={setSnapshot}
+            <h2 className="setting-group-heading">
+              <button
+                type="button"
+                className="setting-group-toggle"
+                aria-expanded={expanded}
+                aria-controls={panelId}
+                onClick={() => toggleGroup(group)}
+              >
+                <Icon
+                  name={expanded ? 'expand_more' : 'chevron_right'}
+                  size={22}
+                  className="setting-group-chevron"
+                  aria-hidden
                 />
-              );
-            })}
+                <span className="setting-group-title">{title}</span>
+                <span className="setting-group-count" aria-hidden>
+                  {items.length}
+                </span>
+              </button>
+            </h2>
+            <div id={panelId} className="setting-group-panel" hidden={!expanded}>
+              {items.map((definition) => {
+                const item = values.get(definition.key) ?? fallbackItem(definition);
+                return (
+                  <SettingCard
+                    key={definition.key}
+                    definition={definition}
+                    item={item}
+                    role={user.role}
+                    token={token}
+                    onSnapshot={setSnapshot}
+                  />
+                );
+              })}
+            </div>
           </section>
         );
       })}

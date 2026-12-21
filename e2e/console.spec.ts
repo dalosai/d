@@ -1,14 +1,15 @@
 import { expect, test } from './fixtures';
 import type { Page } from '@playwright/test';
+import { chooseLanguage, chooseTheme } from './helpers/localeTheme';
 
 test('signs in and walks certificates, settings and the journal', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Вход' })).toBeVisible();
-  await page.getByRole('button', { name: 'English' }).click();
+  await chooseLanguage(page, 'English');
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
-  await page.getByRole('button', { name: 'Dark theme', exact: true }).click();
+  await chooseTheme(page, 'Dark theme');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.getByRole('button', { name: 'Русский' }).click();
+  await chooseLanguage(page, 'Русский');
 
   await page.getByLabel('Эл. почта').fill('admin@example.com');
   await page.getByLabel('Пароль').fill('ChangeMe123!');
@@ -41,7 +42,7 @@ test('login and the menu stay usable at 390px', async ({ page }) => {
   await page.goto('/login');
   const signIn = page.getByRole('button', { name: 'Войти', exact: true });
   await expect(signIn).toBeVisible();
-  await expect(page.getByRole('button', { name: 'English' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Language|Язык/ })).toBeVisible();
   await expectNoHorizontalOverflow(page, 390);
 
   await page.getByLabel('Эл. почта').fill('admin@example.com');
@@ -73,12 +74,12 @@ test('theme and language survive a reload and do not reload the page on switch',
   await page.evaluate(() => {
     (window as Window & { __boot?: number }).__boot = 1;
   });
-  await page.getByRole('button', { name: 'English' }).click();
+  await chooseLanguage(page, 'English');
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => (window as Window & { __boot?: number }).__boot))
     .toBe(1);
-  await page.getByRole('button', { name: 'Dark theme', exact: true }).click();
+  await chooseTheme(page, 'Dark theme');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
   await page.reload();

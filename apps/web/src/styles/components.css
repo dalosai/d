@@ -66,18 +66,70 @@ button.active,
   align-items: center;
 }
 
-.lang-chip {
+.menu-dropdown {
+  position: relative;
+}
+
+.dropdown-menu {
   position: absolute;
-  right: 2px;
-  bottom: 2px;
-  font-size: 0.55rem;
-  font-weight: 700;
-  line-height: 1;
-  padding: 1px 3px;
-  border-radius: 4px;
+  z-index: 60;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  min-width: 11.5rem;
+  margin: 0;
+  padding: 0.35rem;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-lg);
+}
+
+.dropdown-menu--end {
+  left: auto;
+  right: 0;
+}
+
+.dropdown-item {
+  width: 100%;
+  min-height: 40px;
+  padding: 0.45rem 0.65rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  text-align: left;
+}
+
+.dropdown-item:hover,
+.dropdown-item:focus-visible {
   background: var(--chip);
-  color: var(--muted);
-  pointer-events: none;
+}
+
+.dropdown-item-label {
+  flex: 1;
+  min-width: 0;
+}
+
+:root[data-theme='dark'] button,
+:root[data-theme='dark'] .btn {
+  color: #ffffff;
+}
+
+:root[data-theme='dark'] button .icon {
+  color: #ffffff;
+}
+
+:root[data-theme='dark'] button.primary,
+:root[data-theme='dark'] .btn-primary {
+  color: #ffffff;
+}
+
+:root[data-theme='dark'] button.danger {
+  color: #ffffff;
 }
 
 .btn-logout {
@@ -425,12 +477,51 @@ button.primary.login-submit {
   margin: 0 0 1.75rem;
 }
 
-.setting-group h2 {
-  font-size: 1.05rem;
+.setting-group-heading {
   margin: 0 0 0.65rem;
+}
+
+.setting-group-toggle {
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
   display: flex;
   align-items: center;
   gap: 0.45rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+  text-align: left;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.setting-group-toggle:hover {
+  background: var(--chip);
+  border-color: var(--line-strong);
+}
+
+.setting-group-chevron {
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: transform 0.15s ease;
+}
+
+.setting-group-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.setting-group-count {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--chip);
+  border-radius: 999px;
+  padding: 0.1rem 0.45rem;
 }
 
 .setting {
