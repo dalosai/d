@@ -97,12 +97,12 @@
   },
   "settings": {
     "title": "Settings",
-    "lead": "Desired values for CryptoARM Server 1.5.1. Secrets stay masked until an administrator reveals them.",
+    "lead": "Desired parameters for CryptoARM Server. Secrets stay hidden until an administrator reveals them.",
     "secret": "secret",
     "default": "Default",
     "unset": "unset",
-    "notInExample": "not in .env.example",
-    "exampleOnly": "server v1.5.1 does not read this",
+    "notInExample": "extra parameter",
+    "exampleOnly": "not used yet",
     "current": "Current value",
     "revision": "Revision",
     "save": "Save",
@@ -139,7 +139,7 @@
   "apply": {
     "hot": "no restart",
     "restart": "restart required",
-    "entrypoint": "container entrypoint"
+    "entrypoint": "container startup"
   },
   "journal": {
     "title": "Journal",

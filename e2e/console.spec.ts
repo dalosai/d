@@ -24,7 +24,7 @@ test('signs in and walks certificates, settings and the journal', async ({ page 
   await expect(
     page.locator('article.setting code').filter({ hasText: /^TRUSTED_LICENSE$/ }),
   ).toBeVisible();
-  await expect(page.getByText('entrypoint контейнера').first()).toBeVisible();
+  await expect(page.getByText('при старте контейнера').first()).toBeVisible();
 
   await page.getByRole('link', { name: 'Журнал' }).click();
   await expect(page.getByRole('searchbox', { name: 'Фильтр' })).toBeVisible();

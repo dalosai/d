@@ -15,7 +15,7 @@ export function LocaleThemeControls() {
 
   return (
     <div className="locale-theme-controls">
-      <MenuDropdown menuLabel={t('lang.menu')} icon="translate" preferRight={preferMenuRight}>
+      <MenuDropdown menuLabel={t('lang.menu')} icon="language" preferRight={preferMenuRight}>
         {SUPPORTED_LOCALES.map((locale) => (
           <MenuDropdownItem
             key={locale.code}

@@ -101,8 +101,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     origin: 'entrypoint',
     inExample: true,
     description: {
-      ru: 'Лицензия КриптоПро CSP. CMD контейнера вызывает setup_license до старта Node',
-      en: 'CryptoPro CSP license. The container CMD runs setup_license before Node starts',
+      ru: 'Лицензия КриптоПро CSP. Применяется при запуске контейнера сервера',
+      en: 'CryptoPro CSP license. Applied when the server container starts',
     },
   }),
   setting({
@@ -113,8 +113,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     origin: 'entrypoint',
     inExample: true,
     description: {
-      ru: 'Лицензия КриптоПро TSP Client. Ставится entrypoint-скриптом, Node её не читает',
-      en: 'CryptoPro TSP Client license. Applied by the entrypoint, not read by Node',
+      ru: 'Лицензия КриптоПро TSP Client. Применяется при запуске контейнера',
+      en: 'CryptoPro TSP Client license. Applied when the container starts',
     },
   }),
   setting({
@@ -125,8 +125,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     origin: 'entrypoint',
     inExample: true,
     description: {
-      ru: 'Лицензия КриптоПро OCSP Client. Ставится entrypoint-скриптом, Node её не читает',
-      en: 'CryptoPro OCSP Client license. Applied by the entrypoint, not read by Node',
+      ru: 'Лицензия КриптоПро OCSP Client. Применяется при запуске контейнера',
+      en: 'CryptoPro OCSP Client license. Applied when the container starts',
     },
   }),
   setting({
@@ -137,8 +137,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     origin: 'entrypoint',
     inExample: true,
     description: {
-      ru: 'Лицензия КриптоАРМ Server. CMD вызывает /trusted/scripts/setup_license',
-      en: 'CryptoARM Server license. The CMD calls /trusted/scripts/setup_license',
+      ru: 'Лицензия КриптоАРМ Server. Применяется при запуске контейнера',
+      en: 'CryptoARM Server license. Applied when the container starts',
     },
   }),
   setting({
@@ -172,8 +172,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     inExample: true,
     defaultValue: '50mb',
     description: {
-      ru: 'Лимит тела JSON (express.json). Меняется только при старте процесса',
-      en: 'JSON body limit passed to express.json. Applied only at process start',
+      ru: 'Максимальный размер тела JSON-запроса. Действует после перезапуска сервера',
+      en: 'Maximum JSON request body size. Takes effect after the server restarts',
     },
   }),
   setting({
@@ -186,8 +186,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     defaultValue: 'none',
     enumValues: ['none', 'apikey'],
     description: {
-      ru: 'Авторизация API сервера: none или apikey. Гарды уже проверяют значение на каждый запрос',
-      en: 'Server API auth: none or apikey. Guards already check it per request',
+      ru: 'Способ проверки вызовов API: без авторизации или по ключу. Применяется без перезапуска',
+      en: 'How API calls are authenticated: none or API key. Applied without a restart',
     },
   }),
   setting({
@@ -211,8 +211,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     inExample: true,
     defaultValue: 'debug,log,warn,error',
     description: {
-      ru: 'Уровни лога Nest через запятую',
-      en: 'Comma-separated Nest log levels',
+      ru: 'Уровни журналирования через запятую',
+      en: 'Comma-separated log levels',
     },
   }),
   setting({
@@ -224,8 +224,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     inExample: true,
     defaultValue: 'http://qs.cryptopro.ru/tsp/tsp.srf',
     description: {
-      ru: 'Адрес TSP. Сейчас читается в cms, pades и xml-gost при загрузке модуля',
-      en: 'TSP URL. cms, pades and xml-gost currently read it at module load',
+      ru: 'Адрес службы меток времени (TSP) для подписей',
+      en: 'Timestamp service (TSP) URL used for signatures',
     },
   }),
   setting({
@@ -254,8 +254,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     minimum: 0,
     maximum: 30000,
     description: {
-      ru: 'Пауза перед первым повтором TSP, мс. В коде потолок 30000',
-      en: 'Delay before the first TSP retry, ms. The code caps it at 30000',
+      ru: 'Пауза перед повтором запроса к TSP, миллисекунды (до 30000)',
+      en: 'Delay before retrying the TSP, milliseconds (up to 30000)',
     },
   }),
   setting({
@@ -266,8 +266,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     origin: 'process.env',
     inExample: false,
     description: {
-      ru: 'Путь к tsputil для XML ГОСТ. Читается в функции, в .env.example нет',
-      en: 'Path to tsputil for GOST XML. Read inside a function, absent from .env.example',
+      ru: 'Путь к утилите tsputil для подписи XML по ГОСТ',
+      en: 'Path to the tsputil utility for GOST XML signing',
     },
   }),
   setting({
@@ -280,8 +280,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     defaultValue: 'certmgr',
     enumValues: ['certmgr', 'importPkcs12'],
     description: {
-      ru: 'Есть в .env.example (certmgr или importPkcs12). Код v1.5.1 это значение не читает',
-      en: 'Documented as certmgr or importPkcs12. Server v1.5.1 does not read it',
+      ru: 'Способ установки PFX: certmgr или importPkcs12. Пока не используется сервером',
+      en: 'How to install a PFX: certmgr or importPkcs12. Not used by the server yet',
     },
   }),
   setting({
@@ -293,8 +293,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     inExample: false,
     defaultValue: 'false',
     description: {
-      ru: 'Ставить цепочку УЦ из PFX. В .env.example нет, читается в cert-store.helper',
-      en: 'Install the CA chain from a PFX. Not in .env.example, read by cert-store.helper',
+      ru: 'Устанавливать цепочку удостоверяющих центров из PFX-файла',
+      en: 'Install the certification authority chain from the PFX file',
     },
   }),
   setting({
@@ -308,8 +308,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     minimum: 0,
     maximum: 100000,
     description: {
-      ru: 'LRU установленных PFX в uMy. 0 — ставить и удалять на каждый запрос. Размер кэша живёт в процессе',
-      en: 'LRU of PFX containers in uMy. 0 installs and removes per request. The cache lives in the process',
+      ru: 'Сколько PFX-контейнеров держать в памяти (0 — ставить на каждый запрос и удалять). После изменения нужен перезапуск',
+      en: 'How many PFX containers to keep in memory (0 installs and removes on every request). Requires a restart',
     },
   }),
   setting({
@@ -320,8 +320,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     origin: 'config.ts',
     inExample: true,
     description: {
-      ru: 'Путь к certmgr, если CSP стоит не в /opt/cprocsp/bin/amd64',
-      en: 'certmgr path when CSP is not in /opt/cprocsp/bin/amd64',
+      ru: 'Путь к утилите certmgr, если КриптоПро CSP установлен не в стандартный каталог',
+      en: 'Path to certmgr when CryptoPro CSP is not in the default install location',
     },
   }),
   setting({
@@ -391,8 +391,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     defaultValue: 'CAdES-BES',
     enumValues: cades,
     description: {
-      ru: 'Формат подписи отчёта при SIGN_REPORTS=true',
-      en: 'Report signature format when SIGN_REPORTS=true',
+      ru: 'Формат электронной подписи отчёта, если включена подпись PDF-отчётов',
+      en: 'Signature format for the report when PDF report signing is enabled',
     },
   }),
   setting({
@@ -429,8 +429,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     inExample: true,
     defaultValue: 'Подписание отчета о проверке электронной подписи',
     description: {
-      ru: 'Есть в .env.example. Код v1.5.1 поле reason из этой переменной не читает',
-      en: 'Present in .env.example. Server v1.5.1 does not read it',
+      ru: 'Причина подписи, указываемая в подписанном отчёте. Пока не используется сервером',
+      en: 'Signing reason shown on a signed report. Not used by the server yet',
     },
   }),
   setting({
@@ -442,8 +442,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     inExample: true,
     defaultValue: 'CryptoARM Server',
     description: {
-      ru: 'Есть в .env.example. Код v1.5.1 это значение не читает',
-      en: 'Present in .env.example. Server v1.5.1 does not read it',
+      ru: 'Место подписания в метаданных отчёта. Пока не используется сервером',
+      en: 'Signing location in report metadata. Not used by the server yet',
     },
   }),
   setting({
@@ -455,8 +455,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     inExample: true,
     defaultValue: 'support@cryptoarm.ru',
     description: {
-      ru: 'Есть в .env.example. Код v1.5.1 это значение не читает',
-      en: 'Present in .env.example. Server v1.5.1 does not read it',
+      ru: 'Контактные данные подписанта в отчёте. Пока не используются сервером',
+      en: 'Signer contact details in the report. Not used by the server yet',
     },
   }),
   setting({
@@ -525,8 +525,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     minimum: 0,
     maximum: 500,
     description: {
-      ru: 'Отступ штампа, px. Если переменная не задана, код подставляет 20; образец .env.example содержит 80',
-      en: 'Stamp margin, px. Unset falls back to 20 in code; the sample .env.example sets 80',
+      ru: 'Отступ штампа от края страницы, пиксели. Если не задано, используется 20',
+      en: 'Stamp margin from the page edge, in pixels. Defaults to 20 when unset',
     },
   }),
   setting({
@@ -540,8 +540,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     minimum: 0.4,
     maximum: 1,
     description: {
-      ru: 'Масштаб штампа. Код дополнительно ограничивает его диапазоном 0.4–1',
-      en: 'Stamp scale. The code also clamps it to 0.4–1',
+      ru: 'Масштаб штампа (от 0.4 до 1)',
+      en: 'Stamp scale (from 0.4 to 1)',
     },
   }),
   setting({
@@ -553,8 +553,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     inExample: true,
     enumValues: stampPages,
     description: {
-      ru: 'Страницы штампа. Пусто: /pades/sign* — last, dataStamp — all',
-      en: 'Stamp pages. Empty means last for /pades/sign* and all for dataStamp',
+      ru: 'На каких страницах ставить штамп. По умолчанию — последняя при подписании PDF и все при штампе данных',
+      en: 'Which pages get the stamp. Defaults to the last page for PDF signing and all pages for data stamps',
     },
   }),
   setting({
@@ -568,8 +568,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     minimum: 1,
     maximum: 4000,
     description: {
-      ru: 'Ширина картинки штампа, px. Читается в constants.ts, в .env.example нет',
-      en: 'Stamp image width, px. Read in constants.ts, absent from .env.example',
+      ru: 'Максимальная ширина изображения штампа, пиксели',
+      en: 'Maximum stamp image width, in pixels',
     },
   }),
   setting({
@@ -583,8 +583,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     minimum: 0,
     maximum: 500,
     description: {
-      ru: 'Отступ штампа только для отчёта. Пустое значение в коде заменяется на 80',
-      en: 'Verification-report stamp margin. An empty value falls back to 80',
+      ru: 'Отступ штампа в отчёте о проверке, пиксели. Если не задано, используется 80',
+      en: 'Stamp margin on the verification report, in pixels. Defaults to 80 when unset',
     },
   }),
   setting({
@@ -598,8 +598,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     minimum: 0.4,
     maximum: 1,
     description: {
-      ru: 'Масштаб штампа отчёта. Пустое значение в коде заменяется на 0.8',
-      en: 'Verification-report stamp scale. An empty value falls back to 0.8',
+      ru: 'Масштаб штампа в отчёте о проверке. Если не задано, используется 0.8',
+      en: 'Stamp scale on the verification report. Defaults to 0.8 when unset',
     },
   }),
   setting({
@@ -610,8 +610,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     origin: 'config.ts',
     inExample: true,
     description: {
-      ru: 'Цвет штампа отчёта. Пусто — STAMP_COLOR',
-      en: 'Report stamp color. Empty falls back to STAMP_COLOR',
+      ru: 'Цвет штампа в отчёте. Если не задан, берётся цвет основного штампа',
+      en: 'Report stamp color. Uses the main stamp color when unset',
     },
   }),
   setting({
@@ -622,8 +622,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     origin: 'config.ts',
     inExample: true,
     description: {
-      ru: 'Фон штампа отчёта. Пусто — STAMP_BACKGROUND_COLOR',
-      en: 'Report stamp background. Empty falls back to STAMP_BACKGROUND_COLOR',
+      ru: 'Фон штампа в отчёте. Если не задан, как у основного штампа',
+      en: 'Report stamp background. Uses the main stamp background when unset',
     },
   }),
   setting({
@@ -634,8 +634,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     origin: 'config.ts',
     inExample: true,
     description: {
-      ru: 'Рамка штампа отчёта. Пусто — STAMP_BORDER',
-      en: 'Report stamp border. Empty falls back to STAMP_BORDER',
+      ru: 'Рисовать рамку штампа в отчёте. Если не задано, как у основного штампа',
+      en: 'Draw a border on the report stamp. Uses the main stamp setting when unset',
     },
   }),
   setting({
@@ -647,8 +647,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     inExample: true,
     enumValues: border,
     description: {
-      ru: 'Форма рамки штампа отчёта. Пусто — STAMP_BORDER_STYLE',
-      en: 'Report border style. Empty falls back to STAMP_BORDER_STYLE',
+      ru: 'Форма рамки штампа в отчёте. Если не задано, как у основного штампа',
+      en: 'Report stamp border shape. Uses the main stamp setting when unset',
     },
   }),
   setting({
@@ -659,8 +659,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     origin: 'config.ts',
     inExample: true,
     description: {
-      ru: 'Текст штампа только для отчёта. Пусто — STAMP_DESCRIPTION',
-      en: 'Report-only stamp text. Empty falls back to STAMP_DESCRIPTION',
+      ru: 'Дополнительный текст на штампе отчёта. Если не задан, как у основного штампа',
+      en: 'Extra text on the report stamp. Uses the main stamp text when unset',
     },
   }),
   setting({
@@ -723,8 +723,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     minimum: 1024,
     maximum: 2000000,
     description: {
-      ru: 'Запас /Contents для PAdES, байт. Читается в pades.service, в .env.example нет',
-      en: 'PAdES /Contents reserve, bytes. Read in pades.service, absent from .env.example',
+      ru: 'Резерв размера поля подписи PAdES, байты',
+      en: 'Reserved size for the PAdES signature field, in bytes',
     },
   }),
   setting({
@@ -736,8 +736,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     inExample: true,
     defaultValue: 'ООО Цифровые технологии',
     description: {
-      ru: 'Название организации. report.service подставляет значение по умолчанию в process.env при загрузке',
-      en: 'Organization name. report.service writes the default into process.env at load',
+      ru: 'Название организации в отчётах и колонтитулах',
+      en: 'Organization name in reports and footers',
     },
   }),
   setting({
@@ -759,8 +759,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     inExample: true,
     defaultValue: 'false',
     description: {
-      ru: 'Запрашивать аккредитацию УЦ по TSL в /cert/verify. На общий итог проверки не влияет',
-      en: 'Ask TSL accreditation in /cert/verify. Does not change the overall pass/fail',
+      ru: 'При проверке сертификата запрашивать сведения об аккредитации УЦ по списку TSL. На общий итог проверки не влияет',
+      en: 'When verifying a certificate, include CA accreditation from the TSL list. Does not change the overall pass/fail',
     },
   }),
   setting({
@@ -772,8 +772,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     inExample: true,
     defaultValue: 'false',
     description: {
-      ru: 'Учитывать TSL в isValid для /cms/verify и в verificationPassed для /cert/verify',
-      en: 'Include TSL in /cms/verify isValid and /cert/verify verificationPassed',
+      ru: 'Учитывать аккредитацию УЦ из TSL при проверке CMS и при итоге проверки сертификата',
+      en: 'Include TSL CA accreditation when verifying CMS and in the certificate verification result',
     },
   }),
   setting({
@@ -826,8 +826,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     inExample: true,
     defaultValue: 'false',
     description: {
-      ru: 'Фоновое обновление PEM-бандла УЦ. Включается в main.ts при старте процесса',
-      en: 'Background refresh of the CA PEM bundle. main.ts starts it when the process boots',
+      ru: 'Фоновое обновление списка доверенных удостоверяющих центров. Включается после перезапуска сервера',
+      en: 'Background refresh of trusted certification authorities. Enabled after the server restarts',
     },
   }),
   setting({
@@ -839,8 +839,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     inExample: true,
     defaultValue: 'false',
     description: {
-      ru: 'История CRL и контроллер /crl. Nest подключает контроллер при старте модуля',
-      en: 'CRL history and the /crl controller. Nest registers that controller at module init',
+      ru: 'Вести историю отозванных сертификатов (CRL) и отдавать её через API. Включается после перезапуска',
+      en: 'Keep CRL history and expose it via the API. Enabled after the server restarts',
     },
   }),
   setting({
@@ -852,8 +852,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     inExample: false,
     defaultValue: './resources/fonts/Roboto-Light.ttf',
     description: {
-      ru: 'Шрифт отчёта. Файл читается при загрузке report.service',
-      en: 'Report font. report.service reads the file at import time',
+      ru: 'Файл шрифта для PDF-отчётов. Меняется после перезапуска сервера',
+      en: 'Font file for PDF reports. Takes effect after the server restarts',
     },
   }),
   setting({
@@ -865,8 +865,8 @@ export const SERVER_SETTINGS: readonly SettingDefinition[] = [
     inExample: false,
     defaultValue: 'Roboto Light',
     description: {
-      ru: 'Имя семейства шрифта, регистрируется при загрузке модуля',
-      en: 'Font family name, registered when the module loads',
+      ru: 'Имя шрифта в отчётах. Меняется после перезапуска сервера',
+      en: 'Font family name in reports. Takes effect after the server restarts',
     },
   }),
   setting({

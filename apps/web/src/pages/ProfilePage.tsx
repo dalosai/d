@@ -65,13 +65,14 @@ export function ProfilePage() {
 
       <article className="panel-card profile-section">
         <h2 className="profile-section-title">
-          <Icon name="translate" size={22} aria-hidden />
+          <Icon name="language" size={22} aria-hidden />
           {t('profile.languageTitle')}
         </h2>
         <p className="hint">{t('profile.languageLead')}</p>
-        <label>
+        <label className="profile-language-field">
           {t('lang.menu')}
           <select
+            className="profile-language-select"
             value={activeLocale}
             onChange={(event) => void i18n.changeLanguage(event.target.value)}
           >

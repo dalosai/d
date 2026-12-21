@@ -95,7 +95,7 @@ describe('SettingsPage', () => {
       'article',
     );
     expect(licenseRow).not.toBeNull();
-    expect(within(licenseRow!).getByText('entrypoint контейнера')).toBeInTheDocument();
+    expect(within(licenseRow!).getByText('при старте контейнера')).toBeInTheDocument();
 
     await user.click(await screen.findByRole('button', { name: /Визуальный штамп/ }));
     const stampRow = screen.getByText('STAMP_COLOR', { selector: 'code' }).closest('article');

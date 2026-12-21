@@ -28,7 +28,7 @@ describe('SettingCard', () => {
       </I18nextProvider>,
     );
 
-    expect(screen.getByText('entrypoint контейнера')).toBeInTheDocument();
+    expect(screen.getByText('при старте контейнера')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Показать секрет' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Сохранить' })).not.toBeInTheDocument();
   });
