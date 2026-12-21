@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from './Icon';
 
@@ -20,6 +20,8 @@ export interface FilePickerProps {
   accept?: string;
   disabled?: boolean;
   onFileChange?: (file: File | null) => void;
+  /** Increment when the parent form clears the file input (e.g. after import or reset). */
+  resetSignal?: number;
 }
 
 export function FilePicker({
@@ -29,11 +31,13 @@ export function FilePicker({
   accept,
   disabled,
   onFileChange,
+  resetSignal = 0,
 }: FilePickerProps) {
   const generatedId = useId();
   const inputId = idProp ?? generatedId;
   const { t, i18n } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [dragOver, setDragOver] = useState(false);
 
@@ -49,18 +53,39 @@ export function FilePicker({
     }
   };
 
-  const clearFile = () => {
-    applyFile(null);
+  const clearFile = useCallback(() => {
+    setFile(null);
+    setDragOver(false);
+    onFileChange?.(null);
     if (inputRef.current) {
       inputRef.current.value = '';
     }
-  };
+  }, [onFileChange]);
 
   const onInputChange = () => {
     const picked = inputRef.current?.files?.[0] ?? null;
     setFile(picked);
     onFileChange?.(picked);
   };
+
+  useEffect(() => {
+    if (resetSignal === 0) {
+      return;
+    }
+    clearFile();
+  }, [resetSignal, clearFile]);
+
+  useEffect(() => {
+    const form = rootRef.current?.closest('form');
+    if (!form) {
+      return;
+    }
+    const onFormReset = () => {
+      clearFile();
+    };
+    form.addEventListener('reset', onFormReset);
+    return () => form.removeEventListener('reset', onFormReset);
+  }, [clearFile]);
 
   const onDrop = (event: React.DragEvent<HTMLLabelElement>) => {
     event.preventDefault();
@@ -75,7 +100,7 @@ export function FilePicker({
   };
 
   return (
-    <div className="file-picker-field">
+    <div className="file-picker-field" ref={rootRef}>
       <span className="file-picker-label" id={`${inputId}-label`}>
         {label}
       </span>

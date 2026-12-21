@@ -20,6 +20,7 @@ test.describe('operator permissions', () => {
     const portSetting = page.locator('article.setting', {
       has: page.locator('code').filter({ hasText: /^PORT$/ }),
     });
+    await page.getByRole('button', { name: /Процесс/ }).click();
     await expect(portSetting).toBeVisible();
     await expect(portSetting.getByRole('button', { name: 'Сохранить' })).toHaveCount(0);
     await expect(portSetting.getByRole('button', { name: 'Показать секрет' })).toHaveCount(0);

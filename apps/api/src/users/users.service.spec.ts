@@ -1,4 +1,5 @@
 import { ConflictException } from '@nestjs/common';
+import { UniqueConstraintError } from 'sequelize';
 import type { Sequelize } from 'sequelize-typescript';
 import type { RefreshToken } from '../database/models/refresh-token.model';
 import type { User } from '../database/models/user.model';
@@ -118,5 +119,19 @@ describe('UsersService', () => {
     expect(created.role).toBe('OPERATOR');
     expect(users.findOne).toHaveBeenCalled();
     expect(users.create).toHaveBeenCalled();
+  });
+
+  it('maps a unique constraint violation to a conflict response', async () => {
+    users.findOne.mockResolvedValueOnce(null);
+    users.create.mockRejectedValueOnce(
+      new UniqueConstraintError({ message: 'users_email_key', errors: [], fields: {} }),
+    );
+    await expect(
+      service.create({
+        email: 'duplicate@example.com',
+        password: 'Welcome123!',
+        role: 'OPERATOR',
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 });

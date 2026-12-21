@@ -35,17 +35,15 @@ export function CertificateImportForm({ role, token, onImported }: CertificateIm
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fileResetSignal, setFileResetSignal] = useState(0);
 
   if (!hasPermission(role, 'certificates.import')) {
     return null;
   }
 
-  const clearSensitiveFields = (form: HTMLFormElement) => {
+  const clearSensitiveFields = (_form: HTMLFormElement) => {
     setPassword('');
-    const input = form.elements.namedItem('certFile') as HTMLInputElement | null;
-    if (input) {
-      input.value = '';
-    }
+    setFileResetSignal((value) => value + 1);
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -124,6 +122,7 @@ export function CertificateImportForm({ role, token, onImported }: CertificateIm
         label={t('certificates.importFile')}
         accept=".cer,.crt,.der,.p7b,.pfx,.p12"
         disabled={busy}
+        resetSignal={fileResetSignal}
       />
       <label id={passwordLabelId}>
         {t('certificates.importPassword')}

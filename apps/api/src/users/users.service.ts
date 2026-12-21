@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/sequelize';
-import { Op } from 'sequelize';
+import { Op, UniqueConstraintError } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import {
   clampPageLimit,
@@ -38,40 +38,50 @@ export class UsersService {
     actor?: { actorUserId: string; actorEmail: string } & AuditClientContext,
   ): Promise<ConsoleUser> {
     const email = input.email.toLowerCase();
-    return this.sequelize.transaction(async (transaction) => {
-      const existing = await this.users.findOne({ where: { email }, transaction });
-      if (existing) {
-        throw new ConflictException('User with this email already exists');
-      }
-      const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id });
-      const user = await this.users.create(
-        {
-          email,
-          passwordHash,
-          role: input.role,
-        },
-        { transaction },
-      );
-      const created = toConsoleUser(user);
-      if (actor) {
-        await this.audit.record(
+    const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id });
+    try {
+      return await this.sequelize.transaction(async (transaction) => {
+        const existing = await this.users.findOne({ where: { email }, transaction });
+        if (existing) {
+          throw new ConflictException('User with this email already exists');
+        }
+        const user = await this.users.create(
           {
-            action: 'user.create',
-            actorUserId: actor.actorUserId,
-            actorEmail: actor.actorEmail,
-            objectType: 'user',
-            objectId: user.id,
-            metadata: {
-              email: user.email,
-              role: user.role,
-            },
-            ...auditClientFields(actor),
+            email,
+            passwordHash,
+            role: input.role,
           },
           { transaction },
         );
+        const created = toConsoleUser(user);
+        if (actor) {
+          await this.audit.record(
+            {
+              action: 'user.create',
+              actorUserId: actor.actorUserId,
+              actorEmail: actor.actorEmail,
+              objectType: 'user',
+              objectId: user.id,
+              metadata: {
+                email: user.email,
+                role: user.role,
+              },
+              ...auditClientFields(actor),
+            },
+            { transaction },
+          );
+        }
+        return created;
+      });
+    } catch (error) {
+      if (error instanceof ConflictException) {
+        throw error;
       }
-      return created;
-    });
+      if (error instanceof UniqueConstraintError) {
+        throw new ConflictException('User with this email already exists');
+      }
+      throw error;
+    }
   }
 
   async list(rawLimit: unknown, rawCursor: unknown): Promise<CursorPage<ConsoleUser>> {
