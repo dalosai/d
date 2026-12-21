@@ -97,12 +97,12 @@
   },
   "settings": {
     "title": "Настройки",
-    "lead": "Желаемые значения КриптоАРМ Server 1.5.1. Секреты маскируются, пока администратор их не раскроет.",
+    "lead": "Желаемые параметры КриптоАРМ Server. Секреты скрыты, пока администратор их не откроет.",
     "secret": "секрет",
     "default": "По умолчанию",
     "unset": "не задано",
-    "notInExample": "нет в .env.example",
-    "exampleOnly": "сервер v1.5.1 не читает",
+    "notInExample": "дополнительный параметр",
+    "exampleOnly": "пока не используется",
     "current": "Текущее значение",
     "revision": "Ревизия",
     "save": "Сохранить",
@@ -116,8 +116,8 @@
     "secretPlaceholder": "Оставьте пустым, чтобы не менять секрет",
     "valuePlaceholder": "Новое значение",
     "pickValue": "Выберите значение",
-    "booleanTrue": "Да (true)",
-    "booleanFalse": "Нет (false)",
+    "booleanTrue": "Да",
+    "booleanFalse": "Нет",
     "hideSecret": "Скрыть секрет",
     "showHistory": "История изменений",
     "hideHistory": "Скрыть историю",
@@ -139,7 +139,7 @@
   "apply": {
     "hot": "без перезапуска",
     "restart": "нужен перезапуск",
-    "entrypoint": "entrypoint контейнера"
+    "entrypoint": "при старте контейнера"
   },
   "journal": {
     "title": "Журнал",

@@ -216,14 +216,35 @@ textarea {
   border-radius: var(--radius-sm);
   padding: 0.6rem 0.75rem;
   min-height: 44px;
+  font-size: 0.92rem;
   transition:
     border-color 0.15s ease,
-    box-shadow 0.15s ease;
+    box-shadow 0.15s ease,
+    background-color 0.15s ease;
 }
 
-input:hover,
-select:hover {
+@media (min-width: 640px) {
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    min-height: 36px;
+    padding: 0.35rem 0.65rem;
+    font-size: 0.9rem;
+  }
+}
+
+input:hover:not(:disabled),
+select:hover:not(:disabled),
+textarea:hover:not(:disabled) {
   border-color: var(--line-strong);
+}
+
+input:disabled,
+select:disabled,
+textarea:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  background-color: var(--chip);
 }
 
 select {
@@ -233,7 +254,7 @@ select {
   background-color: var(--bg);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='%236b7280'%3E%3Cpath d='M480-345 240-585l43-43 197 197 197-197 43 43-240 240Z'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 0.75rem center;
+  background-position: right 0.65rem center;
   background-size: 1.125rem;
   cursor: pointer;
 }
@@ -242,8 +263,11 @@ select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='%23a8b0bd'%3E%3Cpath d='M480-345 240-585l43-43 197 197 197-197 43 43-240 240Z'/%3E%3C/svg%3E");
 }
 
-select:focus-visible {
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
   border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
 :root[data-theme='dark'] select option {
@@ -264,7 +288,7 @@ select:focus-visible {
   pointer-events: none;
 }
 
-.input-with-icon input {
+.input-with-icon input:not([type='checkbox']):not([type='radio']) {
   padding-left: 2.35rem;
 }
 
@@ -733,15 +757,7 @@ button.primary.login-submit {
 }
 
 @media (min-width: 640px) {
-  .filter-panel input,
   .filter-panel select {
-    min-height: 36px;
-    padding: 0.35rem 0.65rem;
-    font-size: 0.9rem;
-  }
-
-  .filter-panel select {
-    padding-right: 2rem;
     max-width: 12rem;
   }
 
@@ -842,7 +858,7 @@ button.primary.login-submit {
 .user-role-label select {
   width: auto;
   min-width: 10rem;
-  min-height: 36px;
+  max-width: 14rem;
 }
 
 .user-row-controls {
@@ -982,10 +998,33 @@ button.primary.login-submit {
   gap: 0.45rem;
 }
 
+.profile-language-field {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.profile-language-select {
+  width: auto;
+  min-width: 12rem;
+  max-width: 16rem;
+}
+
+@media (max-width: 639px) {
+  .profile-language-select {
+    width: 100%;
+    max-width: 20rem;
+  }
+}
+
 .profile-password-form {
   display: grid;
   gap: 0.25rem;
   max-width: 28rem;
+}
+
+.profile-password-form select {
+  width: auto;
+  max-width: 100%;
 }
 
 .locale-theme-controls,
