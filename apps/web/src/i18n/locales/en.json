@@ -11,10 +11,15 @@
     "users": "Users"
   },
   "theme": {
+    "menu": "Theme",
+    "light": "Light",
+    "dark": "Dark theme",
+    "system": "System",
     "toDark": "Dark theme",
     "toLight": "Light theme"
   },
   "lang": {
+    "menu": "Language",
     "ru": "Русский",
     "en": "English"
   },
@@ -186,7 +191,9 @@
   "shell": {
     "logout": "Sign out",
     "openMenu": "Open menu",
-    "closeMenu": "Close menu"
+    "closeMenu": "Close menu",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar"
   },
   "groups": {
     "licenses": "Licenses",

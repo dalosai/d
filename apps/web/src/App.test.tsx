@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { i18n } from './i18n';
+import { chooseLanguage, chooseTheme } from './test/localeThemeMenu';
 import { ThemeProvider } from './theme/ThemeProvider';
 
 const auth = vi.hoisted(() => ({
@@ -96,13 +97,13 @@ describe('app shell', () => {
     await user.click(screen.getByRole('link', { name: 'Пользователи' }));
     expect(screen.getByRole('heading', { name: 'Пользователи' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'English' }));
+    await chooseLanguage(user, 'Язык', 'English');
     expect(document.documentElement.lang).toBe('en');
     expect(screen.getByRole('link', { name: 'Certificates' })).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Sections' })).toBeInTheDocument();
     expect(localStorage.getItem('lang')).toBe('en');
 
-    await user.click(screen.getByRole('button', { name: 'Dark theme' }));
+    await chooseTheme(user, 'Theme', 'Dark theme');
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(localStorage.getItem('theme')).toBe('dark');
 

@@ -11,6 +11,8 @@
   --accent-hover: #1e40af;
   --accent-muted: #dbeafe;
   --accent-ink: #ffffff;
+  --btn-primary-bg: var(--accent);
+  --btn-primary-bg-hover: var(--accent-hover);
   --success: #047857;
   --success-surface: #d1fae5;
   --warning: #b45309;
@@ -25,6 +27,7 @@
   --radius: 12px;
   --radius-lg: 16px;
   --sidebar-w: 272px;
+  --sidebar-w-collapsed: 72px;
   --touch-min: 44px;
   font-family: 'Segoe UI', 'PT Sans', 'Noto Sans', system-ui, sans-serif;
   line-height: 1.5;
@@ -43,6 +46,8 @@
   --accent-hover: #9bb8ff;
   --accent-muted: #1e293b;
   --accent-ink: #0c1017;
+  --btn-primary-bg: #2563eb;
+  --btn-primary-bg-hover: #1d4ed8;
   --success: #6ee7b7;
   --success-surface: #064e3b;
   --warning: #fbbf24;

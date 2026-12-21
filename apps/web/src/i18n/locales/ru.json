@@ -11,10 +11,15 @@
     "users": "Пользователи"
   },
   "theme": {
+    "menu": "Тема",
+    "light": "Светлая",
+    "dark": "Тёмная",
+    "system": "Системная",
     "toDark": "Тёмная тема",
     "toLight": "Светлая тема"
   },
   "lang": {
+    "menu": "Язык",
     "ru": "Русский",
     "en": "English"
   },
@@ -186,7 +191,9 @@
   "shell": {
     "logout": "Выйти",
     "openMenu": "Открыть меню",
-    "closeMenu": "Закрыть меню"
+    "closeMenu": "Закрыть меню",
+    "collapseSidebar": "Свернуть боковое меню",
+    "expandSidebar": "Развернуть боковое меню"
   },
   "groups": {
     "licenses": "Лицензии",

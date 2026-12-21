@@ -4,6 +4,7 @@ import { I18nextProvider } from 'react-i18next';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { i18n } from '../i18n';
 import { LocaleThemeControls } from '../layout/LocaleThemeControls';
+import { chooseLanguage, chooseTheme } from '../test/localeThemeMenu';
 import { ThemeProvider } from './ThemeProvider';
 
 function renderControls() {
@@ -26,11 +27,10 @@ describe('theme and language', () => {
   it('switches language and theme without a reload', async () => {
     const user = userEvent.setup();
     renderControls();
-    await user.click(screen.getByRole('button', { name: 'English' }));
+    await chooseLanguage(user, 'Язык', 'English');
     expect(document.documentElement.lang).toBe('en');
     expect(localStorage.getItem('lang')).toBe('en');
-    expect(screen.getByRole('button', { name: 'Dark theme' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Dark theme' }));
+    await chooseTheme(user, 'Theme', 'Dark theme');
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(localStorage.getItem('theme')).toBe('dark');
   });
@@ -40,6 +40,6 @@ describe('theme and language', () => {
     document.documentElement.dataset.theme = 'light';
     renderControls();
     expect(document.documentElement.dataset.theme).toBe('dark');
-    expect(screen.getByRole('button', { name: 'Светлая тема' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Тема' })).toBeInTheDocument();
   });
 });
