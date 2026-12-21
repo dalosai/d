@@ -288,7 +288,7 @@ textarea:focus-visible {
   pointer-events: none;
 }
 
-.input-with-icon input {
+.input-with-icon input:not([type='checkbox']):not([type='radio']) {
   padding-left: 2.35rem;
 }
 
