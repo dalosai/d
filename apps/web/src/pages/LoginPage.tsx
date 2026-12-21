@@ -5,6 +5,7 @@ import { ApiError, authApi } from '../api/client';
 import { withAppBase } from '../api/withAppBase';
 import { useAuth } from '../auth/AuthProvider';
 import { DemoBadge } from '../components/DemoBadge';
+import { Icon } from '../components/Icon';
 import { DEMO_PASSWORD, DEMO_USERS } from '../demo/constants';
 import { isDemoMode } from '../demo/isDemoMode';
 import { LocaleThemeControls } from '../layout/LocaleThemeControls';
@@ -63,6 +64,7 @@ export function LoginPage() {
     <div className="login-screen">
       <form className="card" onSubmit={onSubmit}>
         <LocaleThemeControls />
+        <Icon name="shield" size={40} className="login-brand-icon" aria-hidden />
         <div className="login-head">
           <h1>{t('login.title')}</h1>
           <DemoBadge />
@@ -70,30 +72,37 @@ export function LoginPage() {
         <p className="muted">{t('login.lead')}</p>
         <label>
           {t('login.email')}
-          <input
-            type="email"
-            autoComplete="username"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            required
-          />
+          <span className="input-with-icon">
+            <Icon name="mail" size={20} className="input-icon" aria-hidden />
+            <input
+              type="email"
+              autoComplete="username"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+            />
+          </span>
         </label>
         <label>
           {t('login.password')}
-          <input
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-          />
+          <span className="input-with-icon">
+            <Icon name="lock" size={20} className="input-icon" aria-hidden />
+            <input
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+            />
+          </span>
         </label>
         {error ? (
           <p className="alert" role="alert">
-            {error}
+            <Icon name="error" size={18} aria-hidden /> {error}
           </p>
         ) : null}
-        <button className="primary" type="submit" disabled={pending}>
+        <button className="primary login-submit" type="submit" disabled={pending}>
+          <Icon name="login" size={20} aria-hidden />
           {t('login.submit')}
         </button>
         {isDemoMode() ? (
@@ -118,11 +127,13 @@ export function LoginPage() {
         <p className="hint">
           {oidcEnabled ? (
             <a className="oidc-link" href={withAppBase('/api/auth/oidc/start')}>
+              <Icon name="key" size={20} aria-hidden />
               {t('login.oidc')}
             </a>
           ) : (
             <>
               <button type="button" disabled>
+                <Icon name="key" size={20} aria-hidden />
                 {t('login.oidc')}
               </button>
               <span> {t('login.oidcOff')}</span>
