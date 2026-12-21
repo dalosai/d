@@ -1,5 +1,8 @@
 import { hasPermission } from '@cryptoarm/contracts';
 import { useCallback, useState } from 'react';
+import { Icon } from '../components/Icon';
+import { Modal } from '../components/Modal';
+import { CreateUserForm } from '../components/CreateUserForm';
 import { useTranslation } from 'react-i18next';
 import { usersApi } from '../api/usersApi';
 import { useAuth } from '../auth/AuthProvider';
@@ -11,6 +14,7 @@ export function UsersPage() {
   const { t } = useTranslation();
   const { token, user } = useAuth();
   const [listKey, setListKey] = useState(0);
+  const [createOpen, setCreateOpen] = useState(false);
 
   const allowed = user ? hasPermission(user.role, 'users.manage') : false;
 
@@ -38,8 +42,26 @@ export function UsersPage() {
 
   return (
     <section>
-      <PageTitle icon="group">{t('users.title')}</PageTitle>
-      <p className="muted">{t('users.lead')}</p>
+      <div className="page-header">
+        <div>
+          <PageTitle icon="group">{t('users.title')}</PageTitle>
+          <p className="muted">{t('users.lead')}</p>
+        </div>
+        <button type="button" className="primary" onClick={() => setCreateOpen(true)}>
+          <Icon name="person_add" size={20} aria-hidden />
+          {t('users.create')}
+        </button>
+      </div>
+      <Modal open={createOpen} title={t('users.createTitle')} onClose={() => setCreateOpen(false)}>
+        <CreateUserForm
+          token={token}
+          onCancel={() => setCreateOpen(false)}
+          onCreated={() => {
+            setCreateOpen(false);
+            refreshList();
+          }}
+        />
+      </Modal>
       <InfiniteList
         key={listKey}
         fetchPage={fetchPage}

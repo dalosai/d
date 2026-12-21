@@ -1,9 +1,12 @@
-import type { ConsoleUser, UpdateConsoleUser } from '@cryptoarm/contracts';
+import type { ConsoleUser, CreateConsoleUser, UpdateConsoleUser } from '@cryptoarm/contracts';
 import { apiSend, fetchCursorPage } from './client';
 
 type UsersCall = { token?: string | null; signal?: AbortSignal };
 
 export const usersApi = {
+  create: (body: CreateConsoleUser, { token, signal }: UsersCall = {}) =>
+    apiSend<ConsoleUser>('/api/users', { method: 'POST', body, token, signal }),
+
   list: (args: {
     cursor: string | null;
     limit: number;

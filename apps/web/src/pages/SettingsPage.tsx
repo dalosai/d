@@ -28,7 +28,7 @@ function fallbackItem(definition: SettingDefinition): SettingSnapshotItem {
 }
 
 function initialExpandedGroups(): Record<string, boolean> {
-  return Object.fromEntries(SETTING_GROUPS.map((group) => [group, true]));
+  return Object.fromEntries(SETTING_GROUPS.map((group) => [group, false]));
 }
 
 export function SettingsPage() {
@@ -119,7 +119,7 @@ export function SettingsPage() {
       ) : null}
       {SETTING_GROUPS.map((group) => {
         const items = SERVER_SETTINGS.filter((item) => item.group === group);
-        const expanded = expandedGroups[group] ?? true;
+        const expanded = expandedGroups[group] ?? false;
         const panelId = `settings-group-${group}`;
         const title = t(`groups.${group}`);
         return (

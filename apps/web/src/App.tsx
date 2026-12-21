@@ -7,6 +7,7 @@ import { CertificatesPage } from './pages/CertificatesPage';
 import { JournalPage } from './pages/JournalPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { UsersPage } from './pages/UsersPage';
+import { ProfilePage } from './pages/ProfilePage';
 
 export function App() {
   return (
@@ -25,6 +26,7 @@ export function App() {
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/journal" element={<JournalPage />} />
         <Route path="/users" element={<UsersPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
       </Route>
       <Route path="*" element={<Navigate to="/certificates" replace />} />
     </Routes>

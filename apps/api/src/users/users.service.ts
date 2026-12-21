@@ -11,10 +11,12 @@ import { Sequelize } from 'sequelize-typescript';
 import {
   clampPageLimit,
   type ConsoleUser,
+  type CreateConsoleUser,
   type CursorPage,
   type Role,
   type UpdateConsoleUser,
 } from '@cryptoarm/contracts';
+import * as argon2 from 'argon2';
 import { auditClientFields, type AuditClientContext } from '../audit/audit-request-context';
 import { AUDIT_RECORDER, type AuditRecorder } from '../audit/audit-recorder';
 import { RefreshToken } from '../database/models/refresh-token.model';
@@ -30,6 +32,47 @@ export class UsersService {
     @InjectConnection() private readonly sequelize: Sequelize,
     @Inject(AUDIT_RECORDER) private readonly audit: AuditRecorder,
   ) {}
+
+  async create(
+    input: CreateConsoleUser,
+    actor?: { actorUserId: string; actorEmail: string } & AuditClientContext,
+  ): Promise<ConsoleUser> {
+    const email = input.email.toLowerCase();
+    return this.sequelize.transaction(async (transaction) => {
+      const existing = await this.users.findOne({ where: { email }, transaction });
+      if (existing) {
+        throw new ConflictException('User with this email already exists');
+      }
+      const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id });
+      const user = await this.users.create(
+        {
+          email,
+          passwordHash,
+          role: input.role,
+        },
+        { transaction },
+      );
+      const created = toConsoleUser(user);
+      if (actor) {
+        await this.audit.record(
+          {
+            action: 'user.create',
+            actorUserId: actor.actorUserId,
+            actorEmail: actor.actorEmail,
+            objectType: 'user',
+            objectId: user.id,
+            metadata: {
+              email: user.email,
+              role: user.role,
+            },
+            ...auditClientFields(actor),
+          },
+          { transaction },
+        );
+      }
+      return created;
+    });
+  }
 
   async list(rawLimit: unknown, rawCursor: unknown): Promise<CursorPage<ConsoleUser>> {
     const limit = clampPageLimit(rawLimit);

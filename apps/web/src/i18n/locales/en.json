@@ -8,7 +8,8 @@
     "certificates": "Certificates",
     "settings": "Settings",
     "journal": "Journal",
-    "users": "Users"
+    "users": "Users",
+    "profile": "Profile"
   },
   "theme": {
     "menu": "Theme",
@@ -180,9 +181,42 @@
     "roleChangeConfirmYes": "Change role",
     "actionFailed": "The action failed",
     "self": "you",
+    "create": "Add user",
+    "createTitle": "New user",
+    "createEmail": "Email (sign-in)",
+    "createPassword": "Temporary password",
+    "createSubmit": "Create",
+    "createSaving": "Creating…",
+    "createFailed": "Could not create the user",
+    "createConflict": "A user with this email already exists",
     "errors": {
       "lastActiveAdministrator": "The last active administrator cannot be changed"
     }
+  },
+  "profile": {
+    "title": "Profile",
+    "languageTitle": "Interface language",
+    "languageLead": "Choose the console language.",
+    "passwordTitle": "Change password",
+    "passwordLead": "After a password change, other active sessions are signed out.",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm new password",
+    "passwordSubmit": "Save password",
+    "passwordSaving": "Saving…",
+    "passwordSuccess": "Password updated",
+    "passwordMismatch": "New password and confirmation do not match",
+    "passwordTooShort": "Password must be at least 8 characters",
+    "passwordWrong": "Current password is incorrect",
+    "passwordFailed": "Could not change the password"
+  },
+  "filePicker": {
+    "choose": "Choose a file",
+    "dragHint": "or drag and drop here",
+    "clear": "Clear selection"
+  },
+  "modal": {
+    "close": "Close"
   },
   "roles": {
     "ADMIN": "Administrator",

@@ -90,12 +90,14 @@ describe('SettingsPage', () => {
       </I18nextProvider>,
     );
 
+    await user.click(await screen.findByRole('button', { name: /Лицензии/ }));
     const licenseRow = (await screen.findByText('TRUSTED_LICENSE', { selector: 'code' })).closest(
       'article',
     );
     expect(licenseRow).not.toBeNull();
     expect(within(licenseRow!).getByText('entrypoint контейнера')).toBeInTheDocument();
 
+    await user.click(await screen.findByRole('button', { name: /Визуальный штамп/ }));
     const stampRow = screen.getByText('STAMP_COLOR', { selector: 'code' }).closest('article');
     expect(stampRow).not.toBeNull();
     const input = within(stampRow!).getByLabelText('STAMP_COLOR');
@@ -112,6 +114,7 @@ describe('SettingsPage', () => {
   });
 
   it('hides save and reveal controls from an operator', async () => {
+    const user = userEvent.setup({ delay: null });
     authRole.role = 'OPERATOR';
     vi.stubGlobal(
       'fetch',
@@ -127,6 +130,7 @@ describe('SettingsPage', () => {
       </I18nextProvider>,
     );
 
+    await user.click(await screen.findByRole('button', { name: /Лицензии/ }));
     await screen.findByText('TRUSTED_LICENSE');
     expect(screen.queryByRole('button', { name: 'Сохранить' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Показать секрет' })).not.toBeInTheDocument();
@@ -164,6 +168,7 @@ describe('SettingsPage', () => {
       </I18nextProvider>,
     );
 
+    await user.click(await screen.findByRole('button', { name: /Визуальный штамп/ }));
     const stampRow = (await screen.findByText('STAMP_COLOR', { selector: 'code' })).closest(
       'article',
     );

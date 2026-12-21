@@ -80,9 +80,9 @@ export function UserRow({ user, currentUserId, token, onChanged }: UserRowProps)
           {user.disabled ? t('users.statusDisabled') : t('users.statusActive')}
         </span>
       </div>
-      <div className="cert-actions user-actions">
+      <div className="user-actions-row">
         <label htmlFor={roleSelectId} className="user-role-label">
-          {t('users.role')}
+          <span className="user-role-text">{t('users.role')}</span>
           <select
             id={roleSelectId}
             value={pendingRole ?? user.role}
@@ -96,32 +96,57 @@ export function UserRow({ user, currentUserId, token, onChanged }: UserRowProps)
             ))}
           </select>
         </label>
-        {rolePending ? (
-          <div className="cert-confirm" role="group" aria-labelledby={`${rowId}-role-prompt`}>
-            <p id={`${rowId}-role-prompt`} className="hint">
-              {t('users.roleChangeConfirm', {
-                email: user.email,
-                role: t(`roles.${pendingRole}`),
-              })}
-            </p>
-            <button type="button" onClick={() => void confirmRoleChange()} disabled={busy}>
-              {t('users.roleChangeConfirmYes')}
-            </button>
-            <button type="button" onClick={() => cancelRoleChange()} disabled={busy}>
-              {t('certificates.cancel')}
-            </button>
-          </div>
-        ) : null}
-        {user.disabled ? (
-          enableConfirm ? (
-            <div className="cert-confirm" role="group" aria-labelledby={`${rowId}-enable-prompt`}>
-              <p id={`${rowId}-enable-prompt`} className="hint">
-                {t('users.enableConfirm', { email: user.email })}
+        <div className="user-row-controls cert-actions">
+          {rolePending ? (
+            <div className="cert-confirm" role="group" aria-labelledby={`${rowId}-role-prompt`}>
+              <p id={`${rowId}-role-prompt`} className="hint">
+                {t('users.roleChangeConfirm', {
+                  email: user.email,
+                  role: t(`roles.${pendingRole}`),
+                })}
               </p>
-              <button type="button" onClick={() => void enableUser()} disabled={busy}>
-                {t('users.enableConfirmYes')}
+              <button type="button" onClick={() => void confirmRoleChange()} disabled={busy}>
+                {t('users.roleChangeConfirmYes')}
               </button>
-              <button type="button" onClick={() => setEnableConfirm(false)} disabled={busy}>
+              <button type="button" onClick={() => cancelRoleChange()} disabled={busy}>
+                {t('certificates.cancel')}
+              </button>
+            </div>
+          ) : null}
+          {user.disabled ? (
+            enableConfirm ? (
+              <div className="cert-confirm" role="group" aria-labelledby={`${rowId}-enable-prompt`}>
+                <p id={`${rowId}-enable-prompt`} className="hint">
+                  {t('users.enableConfirm', { email: user.email })}
+                </p>
+                <button type="button" onClick={() => void enableUser()} disabled={busy}>
+                  {t('users.enableConfirmYes')}
+                </button>
+                <button type="button" onClick={() => setEnableConfirm(false)} disabled={busy}>
+                  {t('certificates.cancel')}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setEnableConfirm(true);
+                  setPendingRole(null);
+                }}
+                disabled={busy}
+              >
+                {t('users.enable')}
+              </button>
+            )
+          ) : disableConfirm ? (
+            <div className="cert-confirm" role="group" aria-labelledby={`${rowId}-disable-prompt`}>
+              <p id={`${rowId}-disable-prompt`} className="hint">
+                {t('users.disableConfirm', { email: user.email })}
+              </p>
+              <button type="button" onClick={() => void disableUser()} disabled={busy}>
+                {t('users.disableConfirmYes')}
+              </button>
+              <button type="button" onClick={() => setDisableConfirm(false)} disabled={busy}>
                 {t('certificates.cancel')}
               </button>
             </div>
@@ -129,38 +154,15 @@ export function UserRow({ user, currentUserId, token, onChanged }: UserRowProps)
             <button
               type="button"
               onClick={() => {
-                setEnableConfirm(true);
+                setDisableConfirm(true);
                 setPendingRole(null);
               }}
               disabled={busy}
             >
-              {t('users.enable')}
+              {t('users.disable')}
             </button>
-          )
-        ) : disableConfirm ? (
-          <div className="cert-confirm" role="group" aria-labelledby={`${rowId}-disable-prompt`}>
-            <p id={`${rowId}-disable-prompt`} className="hint">
-              {t('users.disableConfirm', { email: user.email })}
-            </p>
-            <button type="button" onClick={() => void disableUser()} disabled={busy}>
-              {t('users.disableConfirmYes')}
-            </button>
-            <button type="button" onClick={() => setDisableConfirm(false)} disabled={busy}>
-              {t('certificates.cancel')}
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              setDisableConfirm(true);
-              setPendingRole(null);
-            }}
-            disabled={busy}
-          >
-            {t('users.disable')}
-          </button>
-        )}
+          )}
+        </div>
       </div>
       {actionError ? (
         <p className="alert" role="alert">

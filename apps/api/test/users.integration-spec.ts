@@ -114,4 +114,57 @@ describe('console users against PostgreSQL', () => {
       .send({ email: 'operator@example.com', password: 'Operator123!' })
       .expect(401);
   });
+
+  it('creates a user and rejects duplicate email', async () => {
+    const usersModel = app.get<typeof User>(getModelToken(User));
+    await usersModel.create({
+      email: 'forbidden-create@example.com',
+      passwordHash: await argon2.hash('Operator123!', { type: argon2.argon2id }),
+      role: 'OPERATOR',
+    });
+
+    const admin = await token('second-admin@example.com', 'Admin1234!');
+    const created = await http()
+      .post('/api/users')
+      .set('Authorization', `Bearer ${admin}`)
+      .send({
+        email: 'new-user@example.com',
+        password: 'Welcome123!',
+        role: 'OPERATOR',
+      })
+      .expect(201);
+    expect(created.body).toMatchObject({
+      email: 'new-user@example.com',
+      role: 'OPERATOR',
+      disabled: false,
+    });
+    expect(created.body).toHaveProperty('id');
+    expect(JSON.stringify(created.body)).not.toContain('password');
+
+    await http()
+      .post('/api/users')
+      .set('Authorization', `Bearer ${admin}`)
+      .send({
+        email: 'new-user@example.com',
+        password: 'Welcome123!',
+        role: 'OPERATOR',
+      })
+      .expect(409);
+
+    const operator = await token('forbidden-create@example.com', 'Operator123!');
+    await http()
+      .post('/api/users')
+      .set('Authorization', `Bearer ${operator}`)
+      .send({
+        email: 'other@example.com',
+        password: 'Welcome123!',
+        role: 'OPERATOR',
+      })
+      .expect(403);
+
+    await http()
+      .post('/api/auth/login')
+      .send({ email: 'new-user@example.com', password: 'Welcome123!' })
+      .expect(201);
+  });
 });

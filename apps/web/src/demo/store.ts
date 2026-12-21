@@ -173,23 +173,28 @@ export class DemoStore {
     { ...DEMO_USERS.admin, disabled: false },
     { ...DEMO_USERS.operator, disabled: false },
   ];
+  private userPasswords = new Map(
+    Object.values(DEMO_USERS).map((user) => [user.email.toLowerCase(), DEMO_PASSWORD]),
+  );
   providers() {
     return { local: true as const, oidc: false };
   }
 
   login(email: string, password: string) {
-    if (password !== DEMO_PASSWORD) {
+    const normalized = email.toLowerCase();
+    const expected = this.userPasswords.get(normalized) ?? DEMO_PASSWORD;
+    if (password !== expected) {
       return { ok: false as const, status: 401 };
     }
-    const user = Object.values(DEMO_USERS).find((row) => row.email === email);
-    if (!user) {
+    const row = this.users.find((item) => item.email === normalized);
+    if (!row || row.disabled) {
       return { ok: false as const, status: 401 };
     }
-    writeDemoSessionUserId(user.id);
+    writeDemoSessionUserId(row.id);
     return {
       ok: true as const,
       body: {
-        accessToken: demoAccessToken(user.id),
+        accessToken: demoAccessToken(row.id),
         tokenType: 'Bearer' as const,
         expiresIn: 3600,
       },
@@ -524,6 +529,40 @@ export class DemoStore {
       )
       .join('\n');
     return header + rows;
+  }
+
+  changePassword(authorization: string | null, currentPassword: string, newPassword: string) {
+    const user = this.resolveAuthUser(authorization);
+    if (!user) {
+      throw { status: 401, message: 'Unauthorized' };
+    }
+    const expected = this.userPasswords.get(user.email.toLowerCase()) ?? DEMO_PASSWORD;
+    if (currentPassword !== expected) {
+      throw { status: 401, message: 'Invalid password' };
+    }
+    this.userPasswords.set(user.email.toLowerCase(), newPassword);
+    writeDemoSessionUserId(null);
+    return { changed: true as const };
+  }
+
+  createUser(
+    authorization: string | null,
+    body: { email: string; password: string; role: Role },
+  ): ConsoleUser {
+    this.requirePermission(authorization, 'users.manage');
+    const email = body.email.toLowerCase();
+    if (this.users.some((row) => row.email === email)) {
+      throw { status: 409, message: 'User already exists' };
+    }
+    const created: ConsoleUser = {
+      id: newId(),
+      email,
+      role: body.role,
+      disabled: false,
+    };
+    this.users.push(created);
+    this.userPasswords.set(email, body.password);
+    return created;
   }
 
   listUsers(authorization: string | null, limitRaw: string | null, cursor: string | null) {

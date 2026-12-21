@@ -20,6 +20,7 @@ test('signs in and walks certificates, settings and the journal', async ({ page 
 
   await page.getByRole('link', { name: 'Настройки' }).click();
   await expect(page.getByRole('heading', { name: 'Настройки' })).toBeVisible();
+  await page.getByRole('button', { name: /Лицензии/ }).click();
   await expect(
     page.locator('article.setting code').filter({ hasText: /^TRUSTED_LICENSE$/ }),
   ).toBeVisible();

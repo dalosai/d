@@ -13,6 +13,7 @@ import {
   readFileAsDerBase64,
   type CertificateImportBody,
 } from '../api/certificatesApi';
+import { FilePicker } from './FilePicker';
 import { Icon } from './Icon';
 
 interface CertificateImportFormProps {
@@ -25,7 +26,6 @@ export function CertificateImportForm({ role, token, onImported }: CertificateIm
   const { t } = useTranslation();
   const formId = useId();
   const storeLabelId = `${formId}-store-label`;
-  const fileLabelId = `${formId}-file-label`;
   const passwordLabelId = `${formId}-password-label`;
 
   const importStores = CERT_STORES.filter((value) => canImportCertificateToStore(role, value));
@@ -119,16 +119,12 @@ export function CertificateImportForm({ role, token, onImported }: CertificateIm
           ))}
         </select>
       </label>
-      <label id={fileLabelId}>
-        {t('certificates.importFile')}
-        <input
-          aria-labelledby={fileLabelId}
-          type="file"
-          name="certFile"
-          accept=".cer,.crt,.der,.p7b,.pfx,.p12"
-          disabled={busy}
-        />
-      </label>
+      <FilePicker
+        name="certFile"
+        label={t('certificates.importFile')}
+        accept=".cer,.crt,.der,.p7b,.pfx,.p12"
+        disabled={busy}
+      />
       <label id={passwordLabelId}>
         {t('certificates.importPassword')}
         <input
