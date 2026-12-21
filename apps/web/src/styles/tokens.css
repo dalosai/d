@@ -11,6 +11,8 @@
   --accent-hover: #1e40af;
   --accent-muted: #dbeafe;
   --accent-ink: #ffffff;
+  --btn-primary-bg: var(--accent);
+  --btn-primary-bg-hover: var(--accent-hover);
   --success: #047857;
   --success-surface: #d1fae5;
   --warning: #b45309;
@@ -44,6 +46,8 @@
   --accent-hover: #9bb8ff;
   --accent-muted: #1e293b;
   --accent-ink: #0c1017;
+  --btn-primary-bg: #2563eb;
+  --btn-primary-bg-hover: #1d4ed8;
   --success: #6ee7b7;
   --success-surface: #064e3b;
   --warning: #fbbf24;

@@ -7,6 +7,7 @@ import { DemoBadge } from '../components/DemoBadge';
 import { Icon, type IconName } from '../components/Icon';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useSidebarCollapsed } from '../hooks/useSidebarCollapsed';
+import { DropdownPlacementProvider } from './DropdownPlacementContext';
 import { LocaleThemeControls } from './LocaleThemeControls';
 
 type NavItem = { to: string; labelKey: string; icon: IconName };
@@ -58,97 +59,102 @@ export function AppShell() {
   const collapseLabel = sidebarCollapsed ? t('shell.expandSidebar') : t('shell.collapseSidebar');
 
   return (
-    <div className={shellClass}>
-      {drawerOpen ? (
-        <div className="drawer-backdrop" role="presentation" onClick={closeDrawer} />
-      ) : null}
-      <header className="mobile-bar">
-        <button
-          type="button"
-          className="icon-btn menu-toggle"
-          onClick={() => setDrawerOpen((open) => !open)}
-          aria-expanded={drawerOpen}
-          aria-controls="app-sidebar"
-          aria-label={drawerOpen ? t('shell.closeMenu') : t('shell.openMenu')}
-        >
-          <Icon name={drawerOpen ? 'close' : 'menu'} size={24} />
-        </button>
-        <div className="mobile-brand">
-          <Icon name="shield" size={26} className="brand-icon" aria-hidden />
-          <span className="brand-title">{t('app.title')}</span>
-          <DemoBadge />
-        </div>
-        {showHeaderControls ? <LocaleThemeControls /> : null}
-      </header>
-      <aside id="app-sidebar" className="side">
-        <div className="side-head">
-          <div className="brand-row">
-            {desktopShell ? (
-              <button
-                type="button"
-                className="icon-btn sidebar-collapse-btn"
-                onClick={toggleCollapsed}
-                aria-expanded={!sidebarCollapsed}
-                aria-controls="app-sidebar"
-                aria-label={collapseLabel}
-                title={collapseLabel}
-              >
-                <Icon name={sidebarCollapsed ? 'left_panel_open' : 'left_panel_close'} size={22} />
-              </button>
-            ) : null}
-            <Icon name="shield" size={28} className="brand-icon" aria-hidden />
-            <div className="brand side-brand-text">{t('app.title')}</div>
-            <span className="side-brand-demo">
-              <DemoBadge />
-            </span>
-          </div>
-          <div className="user-line side-brand-text">{user?.email ?? t('app.subtitle')}</div>
-          {user ? (
-            <span className="badge badge-role side-brand-text">
-              <Icon name="person" size={14} aria-hidden />
-              {t(`roles.${user.role}`)}
-            </span>
-          ) : null}
-        </div>
-        <nav className="nav" aria-label={t('nav.label')}>
-          {navItems.map((item) => {
-            const label = t(item.labelKey);
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                onClick={closeDrawer}
-                title={label}
-                aria-label={label}
-              >
-                <Icon name={item.icon} size={22} aria-hidden />
-                <span className="nav-label">{label}</span>
-              </NavLink>
-            );
-          })}
-        </nav>
-        <div className="side-footer">
-          {showFooterControls ? (
-            <div className="side-footer-controls">
-              <LocaleThemeControls />
-            </div>
-          ) : null}
+    <DropdownPlacementProvider preferMenuRight={sidebarCollapsed && desktopShell}>
+      <div className={shellClass}>
+        {drawerOpen ? (
+          <div className="drawer-backdrop" role="presentation" onClick={closeDrawer} />
+        ) : null}
+        <header className="mobile-bar">
           <button
             type="button"
-            className="btn btn-logout"
-            onClick={logout}
-            title={t('shell.logout')}
+            className="icon-btn menu-toggle"
+            onClick={() => setDrawerOpen((open) => !open)}
+            aria-expanded={drawerOpen}
+            aria-controls="app-sidebar"
+            aria-label={drawerOpen ? t('shell.closeMenu') : t('shell.openMenu')}
           >
-            <Icon name="logout" size={20} aria-hidden />
-            <span className="btn-logout-label">{t('shell.logout')}</span>
+            <Icon name={drawerOpen ? 'close' : 'menu'} size={24} />
           </button>
-        </div>
-      </aside>
-      <main className="content">
-        <div className="content-inner">
-          <Outlet />
-        </div>
-      </main>
-    </div>
+          <div className="mobile-brand">
+            <Icon name="shield" size={26} className="brand-icon" aria-hidden />
+            <span className="brand-title">{t('app.title')}</span>
+            <DemoBadge />
+          </div>
+          {showHeaderControls ? <LocaleThemeControls /> : null}
+        </header>
+        <aside id="app-sidebar" className="side">
+          <div className="side-head">
+            <div className="brand-row">
+              {desktopShell ? (
+                <button
+                  type="button"
+                  className="icon-btn sidebar-collapse-btn"
+                  onClick={toggleCollapsed}
+                  aria-expanded={!sidebarCollapsed}
+                  aria-controls="app-sidebar"
+                  aria-label={collapseLabel}
+                  title={collapseLabel}
+                >
+                  <Icon
+                    name={sidebarCollapsed ? 'left_panel_open' : 'left_panel_close'}
+                    size={22}
+                  />
+                </button>
+              ) : null}
+              <Icon name="shield" size={28} className="brand-icon" aria-hidden />
+              <div className="brand side-brand-text">{t('app.title')}</div>
+              <span className="side-brand-demo">
+                <DemoBadge />
+              </span>
+            </div>
+            <div className="user-line side-brand-text">{user?.email ?? t('app.subtitle')}</div>
+            {user ? (
+              <span className="badge badge-role side-brand-text">
+                <Icon name="person" size={14} aria-hidden />
+                {t(`roles.${user.role}`)}
+              </span>
+            ) : null}
+          </div>
+          <nav className="nav" aria-label={t('nav.label')}>
+            {navItems.map((item) => {
+              const label = t(item.labelKey);
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  onClick={closeDrawer}
+                  title={label}
+                  aria-label={label}
+                >
+                  <Icon name={item.icon} size={22} aria-hidden />
+                  <span className="nav-label">{label}</span>
+                </NavLink>
+              );
+            })}
+          </nav>
+          <div className="side-footer">
+            {showFooterControls ? (
+              <div className="side-footer-controls">
+                <LocaleThemeControls />
+              </div>
+            ) : null}
+            <button
+              type="button"
+              className="btn btn-logout"
+              onClick={logout}
+              title={t('shell.logout')}
+            >
+              <Icon name="logout" size={20} aria-hidden />
+              <span className="btn-logout-label">{t('shell.logout')}</span>
+            </button>
+          </div>
+        </aside>
+        <main className="content">
+          <div className="content-inner">
+            <Outlet />
+          </div>
+        </main>
+      </div>
+    </DropdownPlacementProvider>
   );
 }

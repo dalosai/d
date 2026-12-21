@@ -3,6 +3,7 @@ import type { IconName } from '../components/Icon';
 import { MenuDropdown, MenuDropdownItem } from '../components/MenuDropdown';
 import { SUPPORTED_LOCALES, type SupportedLocaleCode } from '../i18n/supportedLocales';
 import { type ThemePreference, useTheme } from '../theme/ThemeProvider';
+import { useDropdownPlacement } from './DropdownPlacementContext';
 
 function currentLocaleCode(language: string): SupportedLocaleCode {
   return language.startsWith('en') ? 'en' : 'ru';
@@ -18,13 +19,14 @@ function themeMenuIcon(preference: ThemePreference, resolved: 'light' | 'dark'):
 export function LocaleThemeControls() {
   const { t, i18n } = useTranslation();
   const { preference, resolvedTheme, setPreference } = useTheme();
+  const { preferMenuRight } = useDropdownPlacement();
   const activeLocale = currentLocaleCode(i18n.language);
 
   const themeIcon = themeMenuIcon(preference, resolvedTheme);
 
   return (
     <div className="locale-theme-controls">
-      <MenuDropdown menuLabel={t('lang.menu')} icon="translate">
+      <MenuDropdown menuLabel={t('lang.menu')} icon="translate" preferRight={preferMenuRight}>
         {SUPPORTED_LOCALES.map((locale) => (
           <MenuDropdownItem
             key={locale.code}
@@ -34,7 +36,12 @@ export function LocaleThemeControls() {
           />
         ))}
       </MenuDropdown>
-      <MenuDropdown menuLabel={t('theme.menu')} icon={themeIcon} placement="end">
+      <MenuDropdown
+        menuLabel={t('theme.menu')}
+        icon={themeIcon}
+        placement="end"
+        preferRight={preferMenuRight}
+      >
         <MenuDropdownItem
           label={t('theme.light')}
           selected={preference === 'light'}

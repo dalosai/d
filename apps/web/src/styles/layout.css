@@ -178,12 +178,6 @@
   justify-content: center;
 }
 
-.shell--sidebar-collapsed .menu-dropdown .dropdown-menu {
-  left: calc(100% + 0.35rem);
-  right: auto;
-  top: 0;
-}
-
 @media (max-width: 900px) {
   .shell {
     grid-template-columns: minmax(0, 1fr);
