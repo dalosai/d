@@ -5,11 +5,17 @@ import {
   Get,
   Param,
   Patch,
+  Post,
   Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { updateConsoleUserSchema, type ConsoleUser, type CursorPage } from '@cryptoarm/contracts';
+import {
+  createConsoleUserSchema,
+  updateConsoleUserSchema,
+  type ConsoleUser,
+  type CursorPage,
+} from '@cryptoarm/contracts';
 import { ZodError } from 'zod';
 import type { Request } from 'express';
 import type { AccessTokenPayload } from '../auth/auth.types';
@@ -26,6 +32,22 @@ type AuthedRequest = Request & { user: AccessTokenPayload };
 @RequirePermission('users.manage')
 export class UsersController {
   constructor(private readonly users: UsersService) {}
+
+  @Post()
+  create(@Body() body: unknown, @Req() request: AuthedRequest): Promise<ConsoleUser> {
+    try {
+      return this.users.create(createConsoleUserSchema.parse(body), {
+        actorUserId: request.user.sub,
+        actorEmail: request.user.email,
+        ...auditContextFromRequest(request),
+      });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        throw new BadRequestException(error.flatten());
+      }
+      throw error;
+    }
+  }
 
   @Get()
   list(

@@ -50,7 +50,7 @@ export function CertificateListFiltersBar({
   };
 
   return (
-    <fieldset className="certificate-list-filters">
+    <fieldset className="certificate-list-filters filter-panel">
       <legend className="sr-only">{t('certificates.filtersLegend')}</legend>
       <label>
         <span className="field-label-row">

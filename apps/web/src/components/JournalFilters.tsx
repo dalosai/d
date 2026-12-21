@@ -43,7 +43,7 @@ export function JournalFilters({ value, onChange, onCommittedChange }: JournalFi
   };
 
   return (
-    <fieldset className="journal-filters">
+    <fieldset className="journal-filters filter-panel">
       <legend className="sr-only">{t('journal.filtersLegend')}</legend>
       <label>
         {t('journal.search')}

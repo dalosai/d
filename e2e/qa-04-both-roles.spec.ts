@@ -62,6 +62,7 @@ for (const viewport of viewports) {
         await nav.getByRole('link', { name: 'Настройки' }).click();
         await expect(page.getByRole('heading', { name: 'Настройки' })).toBeVisible();
 
+        await page.getByRole('button', { name: /Процесс/ }).click();
         await expect(portSetting).toBeVisible();
         portBefore = (await portSetting.getByTestId('value-PORT').innerText()).trim();
         await portSetting.locator('input[type="text"]').fill(adminPortValue);
@@ -93,6 +94,7 @@ for (const viewport of viewports) {
         const secretSetting = page.locator('article.setting', {
           has: page.locator('code').filter({ hasText: /^TRUSTED_LICENSE$/ }),
         });
+        await page.getByRole('button', { name: /Лицензии/ }).click();
         await expect(secretSetting).toBeVisible();
         await expect(secretSetting.getByRole('button', { name: 'Сохранить' })).toHaveCount(0);
         await expect(secretSetting.getByRole('button', { name: 'Показать секрет' })).toHaveCount(0);

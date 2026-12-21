@@ -1,6 +1,6 @@
 import { hasPermission } from '@cryptoarm/contracts';
 import { useCallback, useEffect, useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/AuthProvider';
 import { DemoBadge } from '../components/DemoBadge';
@@ -8,7 +8,7 @@ import { Icon, type IconName } from '../components/Icon';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useSidebarCollapsed } from '../hooks/useSidebarCollapsed';
 import { DropdownPlacementProvider } from './DropdownPlacementContext';
-import { LocaleThemeControls } from './LocaleThemeControls';
+import { ThemeControls } from './ThemeControls';
 
 type NavItem = { to: string; labelKey: string; icon: IconName };
 
@@ -32,6 +32,7 @@ export function AppShell() {
   if (canManageUsers) {
     navItems.push({ to: '/users', labelKey: 'nav.users', icon: 'group' });
   }
+  navItems.push({ to: '/profile', labelKey: 'nav.profile', icon: 'account_circle' });
 
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
 
@@ -80,7 +81,7 @@ export function AppShell() {
             <span className="brand-title">{t('app.title')}</span>
             <DemoBadge />
           </div>
-          {showHeaderControls ? <LocaleThemeControls /> : null}
+          {showHeaderControls ? <ThemeControls /> : null}
         </header>
         <aside id="app-sidebar" className="side">
           <div className="side-head">
@@ -107,7 +108,15 @@ export function AppShell() {
                 <DemoBadge />
               </span>
             </div>
-            <div className="user-line side-brand-text">{user?.email ?? t('app.subtitle')}</div>
+            <div className="user-line side-brand-text">
+              {user ? (
+                <Link className="user-profile-link" to="/profile" onClick={closeDrawer}>
+                  {user.email}
+                </Link>
+              ) : (
+                t('app.subtitle')
+              )}
+            </div>
             {user ? (
               <span className="badge badge-role side-brand-text">
                 <Icon name="person" size={14} aria-hidden />
@@ -135,7 +144,7 @@ export function AppShell() {
           <div className="side-footer">
             {showFooterControls ? (
               <div className="side-footer-controls">
-                <LocaleThemeControls />
+                <ThemeControls />
               </div>
             ) : null}
             <button

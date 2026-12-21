@@ -82,6 +82,20 @@ export const demoHandlers: HttpHandler[] = [
 
   http.get('*/api/auth/me', ({ request }) => runHandler(() => demoStore.me(readAuth(request)))),
 
+  http.post('*/api/auth/password', async ({ request }) =>
+    runHandlerAsync(async () => {
+      const body = (await request.json()) as {
+        currentPassword?: string;
+        newPassword?: string;
+      };
+      return demoStore.changePassword(
+        readAuth(request),
+        body.currentPassword ?? '',
+        body.newPassword ?? '',
+      );
+    }),
+  ),
+
   http.get('*/api/settings', ({ request }) =>
     runHandler(() => {
       demoStore.requirePermission(readAuth(request), 'settings.read');
@@ -223,6 +237,21 @@ export const demoHandlers: HttpHandler[] = [
     );
   }),
 
+  http.post('*/api/users', async ({ request }) =>
+    runHandlerAsync(async () => {
+      const body = (await request.json()) as {
+        email?: string;
+        password?: string;
+        role?: 'ADMIN' | 'OPERATOR';
+      };
+      return demoStore.createUser(readAuth(request), {
+        email: body.email ?? '',
+        password: body.password ?? '',
+        role: body.role ?? 'OPERATOR',
+      });
+    }),
+  ),
+
   http.patch('*/api/users/:id', async ({ request, params }) =>
     runHandlerAsync(async () => {
       const body = (await request.json()) as { role?: 'ADMIN' | 'OPERATOR'; disabled?: boolean };
@@ -238,6 +267,7 @@ export const demoHandlerPatterns = [
   'POST /api/auth/refresh',
   'POST /api/auth/logout',
   'GET /api/auth/me',
+  'POST /api/auth/password',
   'GET /api/settings',
   'PATCH /api/settings',
   'GET /api/settings/:key/secret',
@@ -251,5 +281,6 @@ export const demoHandlerPatterns = [
   'GET /api/audit-events',
   'GET /api/audit-events/export',
   'GET /api/users',
+  'POST /api/users',
   'PATCH /api/users/:id',
 ] as const;

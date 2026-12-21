@@ -8,6 +8,7 @@ export const API_CLIENT_PATHS = [
   'POST /api/auth/refresh',
   'POST /api/auth/logout',
   'GET /api/auth/me',
+  'POST /api/auth/password',
   'GET /api/auth/oidc/callback',
   'GET /api/settings',
   'PATCH /api/settings',
@@ -22,5 +23,6 @@ export const API_CLIENT_PATHS = [
   'GET /api/audit-events',
   'GET /api/audit-events/export',
   'GET /api/users',
+  'POST /api/users',
   'PATCH /api/users/:id',
 ] as const;

@@ -227,4 +227,14 @@ export const authApi = {
     });
   },
   me: (token: string, signal?: AbortSignal) => apiSend<AuthUser>('/api/auth/me', { token, signal }),
+  changePassword: (
+    body: { currentPassword: string; newPassword: string },
+    { token, signal }: { token: string; signal?: AbortSignal },
+  ) =>
+    apiSend<{ changed: true }>('/api/auth/password', {
+      method: 'POST',
+      body,
+      token,
+      signal,
+    }),
 };

@@ -6,15 +6,17 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/sequelize';
-import { Op } from 'sequelize';
+import { Op, UniqueConstraintError } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import {
   clampPageLimit,
   type ConsoleUser,
+  type CreateConsoleUser,
   type CursorPage,
   type Role,
   type UpdateConsoleUser,
 } from '@cryptoarm/contracts';
+import * as argon2 from 'argon2';
 import { auditClientFields, type AuditClientContext } from '../audit/audit-request-context';
 import { AUDIT_RECORDER, type AuditRecorder } from '../audit/audit-recorder';
 import { RefreshToken } from '../database/models/refresh-token.model';
@@ -30,6 +32,57 @@ export class UsersService {
     @InjectConnection() private readonly sequelize: Sequelize,
     @Inject(AUDIT_RECORDER) private readonly audit: AuditRecorder,
   ) {}
+
+  async create(
+    input: CreateConsoleUser,
+    actor?: { actorUserId: string; actorEmail: string } & AuditClientContext,
+  ): Promise<ConsoleUser> {
+    const email = input.email.toLowerCase();
+    const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id });
+    try {
+      return await this.sequelize.transaction(async (transaction) => {
+        const existing = await this.users.findOne({ where: { email }, transaction });
+        if (existing) {
+          throw new ConflictException('User with this email already exists');
+        }
+        const user = await this.users.create(
+          {
+            email,
+            passwordHash,
+            role: input.role,
+          },
+          { transaction },
+        );
+        const created = toConsoleUser(user);
+        if (actor) {
+          await this.audit.record(
+            {
+              action: 'user.create',
+              actorUserId: actor.actorUserId,
+              actorEmail: actor.actorEmail,
+              objectType: 'user',
+              objectId: user.id,
+              metadata: {
+                email: user.email,
+                role: user.role,
+              },
+              ...auditClientFields(actor),
+            },
+            { transaction },
+          );
+        }
+        return created;
+      });
+    } catch (error) {
+      if (error instanceof ConflictException) {
+        throw error;
+      }
+      if (error instanceof UniqueConstraintError) {
+        throw new ConflictException('User with this email already exists');
+      }
+      throw error;
+    }
+  }
 
   async list(rawLimit: unknown, rawCursor: unknown): Promise<CursorPage<ConsoleUser>> {
     const limit = clampPageLimit(rawLimit);

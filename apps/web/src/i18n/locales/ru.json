@@ -8,7 +8,8 @@
     "certificates": "Сертификаты",
     "settings": "Настройки",
     "journal": "Журнал",
-    "users": "Пользователи"
+    "users": "Пользователи",
+    "profile": "Профиль"
   },
   "theme": {
     "menu": "Тема",
@@ -180,9 +181,42 @@
     "roleChangeConfirmYes": "Сменить роль",
     "actionFailed": "Не удалось выполнить действие",
     "self": "вы",
+    "create": "Добавить пользователя",
+    "createTitle": "Новый пользователь",
+    "createEmail": "Эл. почта (логин)",
+    "createPassword": "Временный пароль",
+    "createSubmit": "Создать",
+    "createSaving": "Создание…",
+    "createFailed": "Не удалось создать пользователя",
+    "createConflict": "Пользователь с такой почтой уже существует",
     "errors": {
       "lastActiveAdministrator": "Нельзя изменить последнего активного администратора"
     }
+  },
+  "profile": {
+    "title": "Профиль",
+    "languageTitle": "Язык интерфейса",
+    "languageLead": "Выберите язык панели управления.",
+    "passwordTitle": "Смена пароля",
+    "passwordLead": "После смены пароля активные сессии на других устройствах будут завершены.",
+    "currentPassword": "Текущий пароль",
+    "newPassword": "Новый пароль",
+    "confirmPassword": "Подтверждение пароля",
+    "passwordSubmit": "Сохранить пароль",
+    "passwordSaving": "Сохранение…",
+    "passwordSuccess": "Пароль обновлён",
+    "passwordMismatch": "Новый пароль и подтверждение не совпадают",
+    "passwordTooShort": "Пароль должен быть не короче 8 символов",
+    "passwordWrong": "Неверный текущий пароль",
+    "passwordFailed": "Не удалось сменить пароль"
+  },
+  "filePicker": {
+    "choose": "Выберите файл",
+    "dragHint": "или перетащите сюда",
+    "clear": "Очистить выбор"
+  },
+  "modal": {
+    "close": "Закрыть"
   },
   "roles": {
     "ADMIN": "Администратор",
