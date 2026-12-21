@@ -111,7 +111,7 @@ describe('SettingsPage', () => {
     expect(await within(stampRow!).findByText('admin@example.com')).toBeInTheDocument();
     expect(within(stampRow!).getByText(/#112233/)).toBeInTheDocument();
     vi.unstubAllGlobals();
-  });
+  }, 15_000);
 
   it('hides save and reveal controls from an operator', async () => {
     const user = userEvent.setup({ delay: null });

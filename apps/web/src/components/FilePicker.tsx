@@ -38,12 +38,17 @@ export function FilePicker({
   const { t, i18n } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const onFileChangeRef = useRef(onFileChange);
   const [file, setFile] = useState<File | null>(null);
   const [dragOver, setDragOver] = useState(false);
 
+  useEffect(() => {
+    onFileChangeRef.current = onFileChange;
+  }, [onFileChange]);
+
   const applyFile = (next: File | null) => {
     setFile(next);
-    onFileChange?.(next);
+    onFileChangeRef.current?.(next);
     if (inputRef.current) {
       const data = new DataTransfer();
       if (next) {
@@ -56,16 +61,16 @@ export function FilePicker({
   const clearFile = useCallback(() => {
     setFile(null);
     setDragOver(false);
-    onFileChange?.(null);
+    onFileChangeRef.current?.(null);
     if (inputRef.current) {
       inputRef.current.value = '';
     }
-  }, [onFileChange]);
+  }, []);
 
   const onInputChange = () => {
     const picked = inputRef.current?.files?.[0] ?? null;
     setFile(picked);
-    onFileChange?.(picked);
+    onFileChangeRef.current?.(picked);
   };
 
   useEffect(() => {
