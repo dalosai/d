@@ -60,97 +60,102 @@ export function ProfilePage() {
 
   return (
     <section className="profile-page">
-      <header className="page-header profile-page-header">
-        <div>
-          <PageTitle icon="account_circle">{t('profile.title')}</PageTitle>
-          <p className="muted">{user.email}</p>
-        </div>
-      </header>
+      <div className="profile-page-inner">
+        <header className="page-header profile-page-header">
+          <div>
+            <PageTitle icon="account_circle">{t('profile.title')}</PageTitle>
+            <p className="muted">{user.email}</p>
+          </div>
+        </header>
 
-      <div className="profile-layout">
-        <article className="panel-card profile-section">
-          <h2 className="profile-section-title">
-            <Icon name="language" size={22} aria-hidden />
-            {t('profile.languageTitle')}
-          </h2>
-          <p className="hint">{t('profile.languageLead')}</p>
-          <label className="profile-language-field">
-            {t('lang.menu')}
-            <select
-              className="profile-language-select"
-              value={activeLocale}
-              onChange={(event) => void i18n.changeLanguage(event.target.value)}
+        <div className="profile-layout">
+          <article className="panel-card profile-section">
+            <h2 className="profile-section-title">
+              <Icon name="language" size={22} aria-hidden />
+              {t('profile.languageTitle')}
+            </h2>
+            <p className="hint">{t('profile.languageLead')}</p>
+            <label className="profile-language-field">
+              {t('lang.menu')}
+              <select
+                className="profile-language-select"
+                value={activeLocale}
+                onChange={(event) => void i18n.changeLanguage(event.target.value)}
+              >
+                {SUPPORTED_LOCALES.map((locale) => (
+                  <option key={locale.code} value={locale.code}>
+                    {t(locale.labelKey)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </article>
+
+          <article className="panel-card profile-section profile-section--password">
+            <h2 className="profile-section-title">
+              <Icon name="lock" size={22} aria-hidden />
+              {t('profile.passwordTitle')}
+            </h2>
+            <p className="hint">{t('profile.passwordLead')}</p>
+            <form
+              className="profile-password-form"
+              onSubmit={(event) => void submitPassword(event)}
             >
-              {SUPPORTED_LOCALES.map((locale) => (
-                <option key={locale.code} value={locale.code}>
-                  {t(locale.labelKey)}
-                </option>
-              ))}
-            </select>
-          </label>
-        </article>
-
-        <article className="panel-card profile-section">
-          <h2 className="profile-section-title">
-            <Icon name="lock" size={22} aria-hidden />
-            {t('profile.passwordTitle')}
-          </h2>
-          <p className="hint">{t('profile.passwordLead')}</p>
-          <form className="profile-password-form" onSubmit={(event) => void submitPassword(event)}>
-            <label>
-              {t('profile.currentPassword')}
-              <input
-                type="password"
-                value={currentPassword}
-                onChange={(event) => setCurrentPassword(event.target.value)}
-                disabled={busy}
-                autoComplete="current-password"
-                required
-              />
-            </label>
-            <label>
-              {t('profile.newPassword')}
-              <input
-                type="password"
-                value={newPassword}
-                onChange={(event) => setNewPassword(event.target.value)}
-                disabled={busy}
-                autoComplete="new-password"
-                required
-                minLength={8}
-              />
-            </label>
-            <label>
-              {t('profile.confirmPassword')}
-              <input
-                type="password"
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-                disabled={busy}
-                autoComplete="new-password"
-                required
-                minLength={8}
-              />
-            </label>
-            {formError ? (
-              <p className="alert" role="alert">
-                {formError}
-              </p>
-            ) : null}
-            {success ? (
-              <p className="status-banner status-banner--info" role="status">
-                <Icon name="check_circle" size={20} aria-hidden />
-                {t('profile.passwordSuccess')}
-              </p>
-            ) : null}
-            <footer className="card-footer card-footer--flush">
-              <button type="submit" className="primary" disabled={busy}>
-                <Icon name="save" size={18} aria-hidden />
-                {busy ? t('profile.passwordSaving') : t('profile.passwordSubmit')}
-              </button>
-            </footer>
-          </form>
-        </article>
+              <label>
+                {t('profile.currentPassword')}
+                <input
+                  type="password"
+                  value={currentPassword}
+                  onChange={(event) => setCurrentPassword(event.target.value)}
+                  disabled={busy}
+                  autoComplete="current-password"
+                  required
+                />
+              </label>
+              <label>
+                {t('profile.newPassword')}
+                <input
+                  type="password"
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                  disabled={busy}
+                  autoComplete="new-password"
+                  required
+                  minLength={8}
+                />
+              </label>
+              <label>
+                {t('profile.confirmPassword')}
+                <input
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  disabled={busy}
+                  autoComplete="new-password"
+                  required
+                  minLength={8}
+                />
+              </label>
+              {formError ? (
+                <p className="alert" role="alert">
+                  {formError}
+                </p>
+              ) : null}
+              {success ? (
+                <p className="status-banner status-banner--info" role="status">
+                  <Icon name="check_circle" size={20} aria-hidden />
+                  {t('profile.passwordSuccess')}
+                </p>
+              ) : null}
+              <footer className="card-footer card-footer--flush">
+                <button type="submit" className="primary" disabled={busy}>
+                  <Icon name="save" size={18} aria-hidden />
+                  {busy ? t('profile.passwordSaving') : t('profile.passwordSubmit')}
+                </button>
+              </footer>
+            </form>
+          </article>
+        </div>
       </div>
     </section>
   );

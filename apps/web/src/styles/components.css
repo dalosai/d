@@ -59,14 +59,16 @@ button.primary:hover:not(:disabled),
 }
 
 button.tonal,
-.btn-tonal {
+.btn-tonal,
+a.btn-tonal {
   background: var(--btn-tonal-bg);
   color: var(--btn-tonal-ink);
   border-color: transparent;
 }
 
 button.tonal:hover:not(:disabled),
-.btn-tonal:hover:not(:disabled) {
+.btn-tonal:hover:not(:disabled),
+a.btn-tonal:hover {
   background: var(--btn-tonal-bg-hover);
   border-color: transparent;
 }
@@ -618,14 +620,6 @@ button.primary.login-submit {
   font-weight: 500;
   text-align: center;
   text-decoration: none;
-  border: 1px solid transparent;
-  background: var(--btn-tonal-bg);
-  color: var(--btn-tonal-ink);
-}
-
-.hint .oidc-link:hover {
-  background: var(--btn-tonal-bg-hover);
-  color: var(--btn-tonal-ink);
 }
 
 .demo-badge {
@@ -803,7 +797,34 @@ button.primary.login-submit {
 }
 
 .cert-import {
-  margin-bottom: 1.25rem;
+  margin-bottom: var(--space-3);
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+}
+
+.cert-import .cert-section-title {
+  margin: 0;
+}
+
+.cert-import > .hint {
+  margin: 0;
+}
+
+.cert-import > label {
+  margin-bottom: var(--space-2);
+}
+
+.cert-import .file-picker-field {
+  margin-bottom: var(--space-2);
+}
+
+.cert-import .file-picker {
+  min-height: 4.5rem;
+  padding: 0.75rem 1rem 0.65rem 3rem;
+}
+
+.cert-import .alert {
+  margin: 0;
 }
 
 .cert-import-submit {
@@ -980,11 +1001,17 @@ button.primary.login-submit {
 }
 
 .user-actions-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.65rem 0.85rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-items: start;
+  gap: var(--space-2) var(--space-3);
   margin-top: 0.35rem;
+}
+
+@media (max-width: 639px) {
+  .user-actions-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 .user-role-label {
@@ -1007,10 +1034,12 @@ button.primary.login-submit {
 }
 
 .user-row-controls {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .user-row-controls button {
@@ -1128,25 +1157,38 @@ button.primary.login-submit {
   margin-bottom: 0.5rem;
 }
 
-.profile-layout {
+.profile-page-inner {
   width: 100%;
   max-width: 50rem;
   margin-inline: auto;
+}
+
+@media (min-width: 900px) {
+  .profile-page-inner {
+    max-width: 68rem;
+  }
+}
+
+.profile-layout {
+  width: 100%;
   display: grid;
   gap: var(--space-3);
+  align-items: start;
 }
 
 @media (min-width: 900px) {
   .profile-layout {
-    max-width: 68rem;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: stretch;
   }
 }
 
 .profile-section {
   margin: 0;
-  height: 100%;
+}
+
+.profile-section--password {
+  display: flex;
+  flex-direction: column;
 }
 
 .profile-section-title {
