@@ -63,14 +63,18 @@ export function LoginPage() {
 
   return (
     <div className="login-screen">
-      <form className="card" onSubmit={onSubmit}>
-        <LocaleThemeControls />
-        <BrandLogo size={40} className="login-brand-logo" />
-        <div className="login-head">
-          <h1>{t('login.title')}</h1>
-          <DemoBadge />
+      <form className="card login-card" onSubmit={onSubmit}>
+        <div className="login-card-toolbar">
+          <LocaleThemeControls />
         </div>
-        <p className="muted">{t('login.lead')}</p>
+        <header className="login-brand">
+          <BrandLogo size={54} className="login-brand-logo" />
+          <p className="login-brand-title">{t('app.title')}</p>
+          <p className="login-brand-subtitle muted">{t('app.subtitle')}</p>
+          <DemoBadge />
+          <h1 className="login-page-title">{t('login.title')}</h1>
+        </header>
+        <p className="muted login-brand-lead">{t('login.lead')}</p>
         <label>
           {t('login.email')}
           <span className="input-with-icon">
