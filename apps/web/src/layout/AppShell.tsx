@@ -149,7 +149,7 @@ export function AppShell() {
             ) : null}
             <button
               type="button"
-              className="btn btn-logout"
+              className="btn tonal btn-logout"
               onClick={logout}
               title={t('shell.logout')}
             >

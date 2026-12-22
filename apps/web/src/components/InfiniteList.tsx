@@ -87,7 +87,7 @@ export function InfiniteList<T>({
       {list.error ? (
         <div className="alert" role="alert">
           <p>{labels.error}</p>
-          <button type="button" onClick={list.retry}>
+          <button type="button" className="tonal btn--compact" onClick={list.retry}>
             <Icon name="refresh" size={18} aria-hidden />
             {labels.retry}
           </button>

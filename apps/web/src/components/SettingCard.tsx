@@ -178,12 +178,17 @@ export function SettingCard({ definition, item, role, token, onSnapshot }: Setti
       {definition.secret && canReveal ? (
         <div className="setting-actions">
           {revealed !== null ? (
-            <button type="button" onClick={() => setRevealed(null)}>
+            <button type="button" className="tonal btn--compact" onClick={() => setRevealed(null)}>
               <Icon name="visibility_off" size={18} aria-hidden />
               {t('settings.hideSecret')}
             </button>
           ) : (
-            <button type="button" onClick={() => void reveal()} disabled={revealing}>
+            <button
+              type="button"
+              className="tonal btn--compact"
+              onClick={() => void reveal()}
+              disabled={revealing}
+            >
               <Icon name="visibility" size={18} aria-hidden />
               {revealing ? t('settings.revealing') : t('settings.reveal')}
             </button>
@@ -209,10 +214,16 @@ export function SettingCard({ definition, item, role, token, onSnapshot }: Setti
               {saveError}
             </p>
           ) : null}
-          <button type="submit" className="primary setting-save" disabled={saving || draft === ''}>
-            <Icon name="save" size={18} aria-hidden />
-            {saving ? t('settings.saving') : t('settings.save')}
-          </button>
+          <footer className="form-actions form-actions--tight">
+            <button
+              type="submit"
+              className="primary setting-save"
+              disabled={saving || draft === ''}
+            >
+              <Icon name="save" size={18} aria-hidden />
+              {saving ? t('settings.saving') : t('settings.save')}
+            </button>
+          </footer>
         </form>
       ) : null}
       <SettingHistorySection
@@ -253,7 +264,7 @@ function SettingHistorySection({
     <div className="setting-history">
       <button
         type="button"
-        className="history-toggle"
+        className="btn-text history-toggle"
         aria-expanded={historyOpen}
         onClick={toggleHistory}
       >
@@ -321,7 +332,12 @@ function SettingHistoryPanel({
         ))}
         {historyCursor ? (
           <li>
-            <button type="button" onClick={onLoadMore} disabled={historyLoading}>
+            <button
+              type="button"
+              className="tonal btn--compact"
+              onClick={onLoadMore}
+              disabled={historyLoading}
+            >
               {historyLoading ? t('list.loading') : t('settings.historyMore')}
             </button>
           </li>
