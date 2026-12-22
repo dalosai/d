@@ -618,6 +618,13 @@ button.primary.login-submit {
   font-size: 0.88rem;
 }
 
+.login-page-title {
+  margin: 0.5rem 0 0;
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
 .login-brand-logo {
   margin: 0;
 }

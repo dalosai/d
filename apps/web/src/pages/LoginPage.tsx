@@ -69,9 +69,10 @@ export function LoginPage() {
         </div>
         <header className="login-brand">
           <BrandLogo size={54} className="login-brand-logo" />
-          <h1 className="login-brand-title">{t('app.title')}</h1>
+          <p className="login-brand-title">{t('app.title')}</p>
           <p className="login-brand-subtitle muted">{t('app.subtitle')}</p>
           <DemoBadge />
+          <h1 className="login-page-title">{t('login.title')}</h1>
         </header>
         <p className="muted login-brand-lead">{t('login.lead')}</p>
         <label>
