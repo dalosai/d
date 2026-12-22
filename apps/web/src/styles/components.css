@@ -587,19 +587,45 @@ button.primary.login-submit {
     var(--bg);
 }
 
-.login-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.65rem;
+.login-card {
+  position: relative;
 }
 
-.login-head h1 {
+.login-card-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-2);
+}
+
+.login-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.4rem;
+  margin-bottom: var(--space-2);
+}
+
+.login-brand-title {
   margin: 0;
+  font-size: 1.2rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.login-brand-subtitle {
+  margin: 0;
+  font-size: 0.88rem;
 }
 
 .login-brand-logo {
-  margin-bottom: 0.25rem;
+  margin: 0;
+}
+
+.login-brand-lead {
+  margin: 0 0 var(--space-3);
+  text-align: center;
+  font-size: 0.92rem;
 }
 
 .hint button,
