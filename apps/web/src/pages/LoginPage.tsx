@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError, authApi } from '../api/client';
 import { withAppBase } from '../api/withAppBase';
 import { useAuth } from '../auth/AuthProvider';
+import { BrandLogo } from '../components/BrandLogo';
 import { DemoBadge } from '../components/DemoBadge';
 import { Icon } from '../components/Icon';
 import { DEMO_PASSWORD, DEMO_USERS } from '../demo/constants';
@@ -64,7 +65,7 @@ export function LoginPage() {
     <div className="login-screen">
       <form className="card" onSubmit={onSubmit}>
         <LocaleThemeControls />
-        <Icon name="shield" size={40} className="login-brand-icon" aria-hidden />
+        <BrandLogo size={40} className="login-brand-logo" />
         <div className="login-head">
           <h1>{t('login.title')}</h1>
           <DemoBadge />
