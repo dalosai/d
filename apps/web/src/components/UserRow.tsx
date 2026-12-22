@@ -105,11 +105,21 @@ export function UserRow({ user, currentUserId, token, onChanged }: UserRowProps)
                   role: t(`roles.${pendingRole}`),
                 })}
               </p>
-              <button type="button" onClick={() => void confirmRoleChange()} disabled={busy}>
-                {t('users.roleChangeConfirmYes')}
-              </button>
-              <button type="button" onClick={() => cancelRoleChange()} disabled={busy}>
+              <button
+                type="button"
+                className="tonal btn--compact"
+                onClick={() => cancelRoleChange()}
+                disabled={busy}
+              >
                 {t('certificates.cancel')}
+              </button>
+              <button
+                type="button"
+                className="primary btn--compact"
+                onClick={() => void confirmRoleChange()}
+                disabled={busy}
+              >
+                {t('users.roleChangeConfirmYes')}
               </button>
             </div>
           ) : null}
@@ -119,16 +129,27 @@ export function UserRow({ user, currentUserId, token, onChanged }: UserRowProps)
                 <p id={`${rowId}-enable-prompt`} className="hint">
                   {t('users.enableConfirm', { email: user.email })}
                 </p>
-                <button type="button" onClick={() => void enableUser()} disabled={busy}>
-                  {t('users.enableConfirmYes')}
-                </button>
-                <button type="button" onClick={() => setEnableConfirm(false)} disabled={busy}>
+                <button
+                  type="button"
+                  className="tonal btn--compact"
+                  onClick={() => setEnableConfirm(false)}
+                  disabled={busy}
+                >
                   {t('certificates.cancel')}
+                </button>
+                <button
+                  type="button"
+                  className="primary btn--compact"
+                  onClick={() => void enableUser()}
+                  disabled={busy}
+                >
+                  {t('users.enableConfirmYes')}
                 </button>
               </div>
             ) : (
               <button
                 type="button"
+                className="tonal btn--compact"
                 onClick={() => {
                   setEnableConfirm(true);
                   setPendingRole(null);
@@ -143,16 +164,27 @@ export function UserRow({ user, currentUserId, token, onChanged }: UserRowProps)
               <p id={`${rowId}-disable-prompt`} className="hint">
                 {t('users.disableConfirm', { email: user.email })}
               </p>
-              <button type="button" onClick={() => void disableUser()} disabled={busy}>
-                {t('users.disableConfirmYes')}
-              </button>
-              <button type="button" onClick={() => setDisableConfirm(false)} disabled={busy}>
+              <button
+                type="button"
+                className="tonal btn--compact"
+                onClick={() => setDisableConfirm(false)}
+                disabled={busy}
+              >
                 {t('certificates.cancel')}
+              </button>
+              <button
+                type="button"
+                className="danger-filled btn--compact"
+                onClick={() => void disableUser()}
+                disabled={busy}
+              >
+                {t('users.disableConfirmYes')}
               </button>
             </div>
           ) : (
             <button
               type="button"
+              className="danger btn--compact"
               onClick={() => {
                 setDisableConfirm(true);
                 setPendingRole(null);

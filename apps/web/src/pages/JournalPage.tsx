@@ -69,15 +69,24 @@ export function JournalPage() {
   return (
     <section>
       <header className="page-header">
-        <PageTitle icon="history">{t('journal.title')}</PageTitle>
+        <div>
+          <PageTitle icon="history">{t('journal.title')}</PageTitle>
+          <p className="muted">{t('journal.lead')}</p>
+        </div>
         {canExport ? (
-          <button type="button" onClick={() => void exportCsv()} disabled={exportBusy}>
-            <Icon name="download" size={20} aria-hidden />
-            {t('journal.exportCsv')}
-          </button>
+          <div className="page-header-actions">
+            <button
+              type="button"
+              className="tonal"
+              onClick={() => void exportCsv()}
+              disabled={exportBusy}
+            >
+              <Icon name="download" size={20} aria-hidden />
+              {t('journal.exportCsv')}
+            </button>
+          </div>
         ) : null}
       </header>
-      <p className="muted">{t('journal.lead')}</p>
       {exportTruncatedWarning ? (
         <p className="hint" role="status">
           {exportTruncatedWarning}

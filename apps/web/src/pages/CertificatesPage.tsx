@@ -48,8 +48,12 @@ export function CertificatesPage() {
 
   return (
     <section>
-      <PageTitle icon="workspace_premium">{t('certificates.title')}</PageTitle>
-      <p className="muted">{t('certificates.lead')}</p>
+      <header className="page-header">
+        <div>
+          <PageTitle icon="workspace_premium">{t('certificates.title')}</PageTitle>
+          <p className="muted">{t('certificates.lead')}</p>
+        </div>
+      </header>
       <CertificateImportForm role={user.role} token={token} onImported={refreshList} />
       <InfiniteList
         key={listKey}

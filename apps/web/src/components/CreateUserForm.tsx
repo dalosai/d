@@ -87,13 +87,13 @@ export function CreateUserForm({ token, onCreated, onCancel }: CreateUserFormPro
           {error}
         </p>
       ) : null}
-      <div className="modal-actions">
+      <div className="modal-actions modal-actions--tight">
+        <button type="button" className="tonal" onClick={onCancel} disabled={busy}>
+          {t('certificates.cancel')}
+        </button>
         <button type="submit" className="primary" disabled={busy}>
           <Icon name="person_add" size={20} aria-hidden />
           {busy ? t('users.createSaving') : t('users.createSubmit')}
-        </button>
-        <button type="button" onClick={onCancel} disabled={busy}>
-          {t('certificates.cancel')}
         </button>
       </div>
     </form>

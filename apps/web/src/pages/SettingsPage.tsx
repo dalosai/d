@@ -100,7 +100,11 @@ export function SettingsPage() {
         <p className="alert" role="alert">
           {error}
         </p>
-        <button type="button" onClick={() => void load(new AbortController().signal)}>
+        <button
+          type="button"
+          className="tonal"
+          onClick={() => void load(new AbortController().signal)}
+        >
           <Icon name="refresh" size={18} aria-hidden />
           {t('list.retry')}
         </button>
@@ -110,8 +114,12 @@ export function SettingsPage() {
 
   return (
     <section>
-      <PageTitle icon="settings">{t('settings.title')}</PageTitle>
-      <p className="muted">{t('settings.lead')}</p>
+      <header className="page-header">
+        <div>
+          <PageTitle icon="settings">{t('settings.title')}</PageTitle>
+          <p className="muted">{t('settings.lead')}</p>
+        </div>
+      </header>
       {snapshot ? (
         <p className="hint">
           {t('settings.revision')}: {snapshot.revision}

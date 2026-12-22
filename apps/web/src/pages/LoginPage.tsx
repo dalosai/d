@@ -126,7 +126,7 @@ export function LoginPage() {
         ) : null}
         <p className="hint">
           {oidcEnabled ? (
-            <a className="oidc-link" href={withAppBase('/api/auth/oidc/start')}>
+            <a className="oidc-link tonal" href={withAppBase('/api/auth/oidc/start')}>
               <Icon name="key" size={20} aria-hidden />
               {t('login.oidc')}
             </a>

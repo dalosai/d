@@ -141,13 +141,13 @@ export function CertificateImportForm({ role, token, onImported }: CertificateIm
         </p>
       ) : null}
       <div className="cert-import-actions">
+        <button type="reset" className="tonal" disabled={busy}>
+          <Icon name="undo" size={18} aria-hidden />
+          {t('certificates.importReset')}
+        </button>
         <button type="submit" className="primary cert-import-submit" disabled={busy}>
           <Icon name="upload" size={20} aria-hidden />
           {busy ? t('certificates.importing') : t('certificates.import')}
-        </button>
-        <button type="reset" disabled={busy}>
-          <Icon name="undo" size={18} aria-hidden />
-          {t('certificates.importReset')}
         </button>
       </div>
     </form>
