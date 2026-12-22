@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/AuthProvider';
+import { BrandLogo } from '../components/BrandLogo';
 import { DemoBadge } from '../components/DemoBadge';
 import { Icon, type IconName } from '../components/Icon';
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -77,7 +78,7 @@ export function AppShell() {
             <Icon name={drawerOpen ? 'close' : 'menu'} size={24} />
           </button>
           <div className="mobile-brand">
-            <Icon name="shield" size={26} className="brand-icon" aria-hidden />
+            <BrandLogo size={26} className="brand-logo" />
             <span className="brand-title">{t('app.title')}</span>
             <DemoBadge />
           </div>
@@ -102,7 +103,7 @@ export function AppShell() {
                   />
                 </button>
               ) : null}
-              <Icon name="shield" size={28} className="brand-icon" aria-hidden />
+              <BrandLogo size={28} className="brand-logo" />
               <div className="brand side-brand-text">{t('app.title')}</div>
               <span className="side-brand-demo">
                 <DemoBadge />
