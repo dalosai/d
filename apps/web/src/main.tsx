@@ -20,10 +20,24 @@ function routerBasename(): string | undefined {
   return base.replace(/\/$/, '');
 }
 
+function registerAppServiceWorker() {
+  if (isDemoMode() || !('serviceWorker' in navigator)) {
+    return;
+  }
+  const swUrl = `${import.meta.env.BASE_URL}sw.js`;
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register(swUrl).catch(() => {
+      /* PWA install remains optional if registration fails */
+    });
+  });
+}
+
 async function bootstrap() {
   if (isDemoMode()) {
     const { startDemoMocks } = await import('./demo/startDemo');
     await startDemoMocks();
+  } else {
+    registerAppServiceWorker();
   }
 
   createRoot(document.getElementById('root')!).render(

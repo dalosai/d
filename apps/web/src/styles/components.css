@@ -257,9 +257,19 @@ button.active,
   margin-bottom: 0.75rem;
 }
 
+/* Wide tables scroll inside the card, not the viewport */
+.table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+  min-width: 0;
+  -webkit-overflow-scrolling: touch;
+}
+
 /* Cards & panels */
 .card {
   width: min(28rem, 100%);
+  min-width: 0;
+  max-width: 100%;
   background: var(--bg-elevated);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
@@ -276,6 +286,8 @@ button.active,
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .page-header {
@@ -285,6 +297,8 @@ button.active,
   justify-content: space-between;
   gap: var(--space-2) var(--space-3);
   margin-bottom: var(--space-3);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .page-header .muted {
@@ -436,6 +450,10 @@ button.primary.login-submit {
   border: 1px solid color-mix(in srgb, var(--danger) 25%, transparent);
   border-radius: var(--radius-sm);
   padding: 0.65rem 0.75rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .alert p {
@@ -502,6 +520,8 @@ button.primary.login-submit {
 .infinite {
   display: grid;
   gap: 0.75rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .list {
@@ -517,6 +537,8 @@ button.primary.login-submit {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 0.85rem 1rem;
+  min-width: 0;
+  max-width: 100%;
   transition:
     border-color 0.15s ease,
     box-shadow 0.15s ease;
@@ -578,6 +600,9 @@ button.primary.login-submit {
   display: grid;
   place-items: center;
   padding: 1.5rem 1rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
   background:
     radial-gradient(
       ellipse at top,
@@ -692,6 +717,8 @@ button.primary.login-submit {
 /* Settings */
 .setting-group {
   margin: 0 0 var(--space-4);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .setting-group-panel {
@@ -701,6 +728,9 @@ button.primary.login-submit {
   box-shadow: var(--shadow-sm);
   padding: 0 var(--space-4);
   margin-top: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 .setting-group-heading {
@@ -755,6 +785,8 @@ button.primary.login-submit {
   gap: 0.35rem;
   padding: 1rem 0;
   border-top: 1px solid var(--line);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .setting:first-of-type {
@@ -764,6 +796,18 @@ button.primary.login-submit {
 .setting code {
   font-size: 0.92rem;
   font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.setting .hint,
+.setting-value,
+.setting-value span,
+.setting-form {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .setting-value {
@@ -818,6 +862,10 @@ button.primary.login-submit {
   display: grid;
   gap: 0.15rem;
   font-size: 0.88rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* Certificates */
@@ -866,6 +914,8 @@ button.primary.login-submit {
 
 .cert-card {
   gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .cert-summary {
@@ -878,6 +928,10 @@ button.primary.login-submit {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .cert-toggle {
@@ -914,8 +968,11 @@ button.primary.login-submit {
 .cert-meta dd {
   margin: 0;
   font-size: 0.9rem;
-  word-break: break-all;
+  overflow-wrap: anywhere;
+  word-break: break-word;
   font-family: ui-monospace, monospace;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .cert-actions {
@@ -938,6 +995,8 @@ button.primary.login-submit {
   border-radius: var(--radius);
   background: var(--bg-elevated);
   box-shadow: var(--shadow-sm);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .filter-panel label {
@@ -1011,6 +1070,10 @@ button.primary.login-submit {
 .resource {
   display: grid;
   gap: 0.15rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .resource .hint {
@@ -1027,6 +1090,10 @@ button.primary.login-submit {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .user-self {
