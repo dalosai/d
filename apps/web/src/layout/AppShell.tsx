@@ -62,7 +62,7 @@ export function AppShell() {
 
   return (
     <DropdownPlacementProvider preferMenuRight={sidebarCollapsed && desktopShell}>
-      <div className={shellClass}>
+      <div className={`${shellClass} app-shell`}>
         {drawerOpen ? (
           <div className="drawer-backdrop" role="presentation" onClick={closeDrawer} />
         ) : null}
@@ -159,7 +159,7 @@ export function AppShell() {
             </button>
           </div>
         </aside>
-        <main className="content">
+        <main className="content main-content">
           <div className="content-inner">
             <Outlet />
           </div>
