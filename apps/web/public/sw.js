@@ -5,6 +5,15 @@ const CACHE_NAME = 'cryptoarm-shell-v1';
 /** @type {readonly string[]} */
 const SHELL_ASSETS = ['./', './index.html'];
 
+/** @type {readonly string[]} */
+const CACHE_FIRST_ICONS = [
+  'pwa-192.png',
+  'pwa-512.png',
+  'pwa-maskable-512.png',
+  'apple-touch-icon.png',
+  'favicon.svg',
+];
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
@@ -32,6 +41,100 @@ function isApiRequest(url) {
   return url.pathname.includes('/api/') || url.pathname.endsWith('/api');
 }
 
+/**
+ * @param {URL} url
+ * @param {string} name
+ */
+function pathnameEndsWithFile(url, name) {
+  const { pathname } = url;
+  return pathname === `/${name}` || pathname.endsWith(`/${name}`);
+}
+
+/**
+ * @param {URL} url
+ */
+function isHashedAsset(url) {
+  return url.pathname.includes('/assets/');
+}
+
+/**
+ * @param {URL} url
+ */
+function isCacheFirstIcon(url) {
+  return CACHE_FIRST_ICONS.some((name) => pathnameEndsWithFile(url, name));
+}
+
+/**
+ * @param {URL} url
+ * @param {Request} request
+ */
+function isNetworkFirstDocument(url, request) {
+  if (request.mode === 'navigate') {
+    return true;
+  }
+  if (pathnameEndsWithFile(url, 'index.html')) {
+    return true;
+  }
+  if (pathnameEndsWithFile(url, 'manifest.webmanifest')) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * @param {Request} request
+ */
+async function offlineNavigateFallback(request) {
+  const cached =
+    (await caches.match('./index.html')) ??
+    (await caches.match('index.html')) ??
+    (await caches.match(request)) ??
+    (await caches.match('./'));
+  if (cached) {
+    return cached;
+  }
+  throw new Error('Offline and no cached shell');
+}
+
+/**
+ * @param {Request} request
+ */
+async function networkFirstDocument(request) {
+  const cache = await caches.open(CACHE_NAME);
+  try {
+    const response = await fetch(request);
+    if (response.ok) {
+      await cache.put(request, response.clone());
+    }
+    return response;
+  } catch (error) {
+    const cached = await caches.match(request);
+    if (cached) {
+      return cached;
+    }
+    if (request.mode === 'navigate') {
+      return offlineNavigateFallback(request);
+    }
+    throw error;
+  }
+}
+
+/**
+ * @param {Request} request
+ */
+async function cacheFirstAsset(request) {
+  const cached = await caches.match(request);
+  if (cached) {
+    return cached;
+  }
+  const response = await fetch(request);
+  if (response.ok) {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.put(request, response.clone());
+  }
+  return response;
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') {
@@ -48,29 +151,20 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) {
-        return cached;
-      }
-      return fetch(request).then((response) => {
-        if (!response.ok || response.type === 'opaque') {
-          return response;
-        }
-        const contentType = response.headers.get('content-type') ?? '';
-        const isDocument = request.mode === 'navigate' || contentType.includes('text/html');
-        const isStatic =
-          contentType.includes('javascript') ||
-          contentType.includes('css') ||
-          contentType.includes('font') ||
-          contentType.includes('image') ||
-          contentType.includes('manifest');
-        if (isDocument || isStatic) {
-          const copy = response.clone();
-          void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-        }
-        return response;
-      });
-    }),
-  );
+  if (pathnameEndsWithFile(url, 'sw.js')) {
+    event.respondWith(fetch(request));
+    return;
+  }
+
+  if (isNetworkFirstDocument(url, request)) {
+    event.respondWith(networkFirstDocument(request));
+    return;
+  }
+
+  if (isHashedAsset(url) || isCacheFirstIcon(url)) {
+    event.respondWith(cacheFirstAsset(request));
+    return;
+  }
+
+  event.respondWith(fetch(request));
 });
