@@ -115,4 +115,15 @@ describe('HttpServerManagementClient', () => {
       'http://cryptoarm.test:3037/api/management/certificates?limit=5&store=ROOT',
     );
   });
+
+  it('rejects a malformed certificate list payload', async () => {
+    fetchMock.mockResolvedValue({
+      status: 200,
+      text: async () => JSON.stringify({ items: 'not-an-array', nextCursor: null }),
+    });
+
+    await expect(client.listCertificates({ cursor: null, limit: 5 })).rejects.toMatchObject({
+      message: 'Invalid certificate list response from КриптоАРМ Server',
+    });
+  });
 });

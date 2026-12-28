@@ -77,6 +77,7 @@ export function CertificatesPage() {
         <div className="page-header-actions">
           <button
             type="button"
+            className="tonal"
             onClick={() => void syncFromServer()}
             disabled={syncBusy}
           >

@@ -61,7 +61,7 @@ export class HttpServerManagementClient implements ServerManagement {
     const parsed = certStorePageSchema.safeParse(body);
     if (!parsed.success) {
       this.logger.warn('Unexpected certificate list response from КриптоАРМ Server');
-      return { items: [], nextCursor: null };
+      throw new BadGatewayException('Invalid certificate list response from КриптоАРМ Server');
     }
     return {
       items: parsed.data.items.map(normalizeThumbprints),

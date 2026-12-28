@@ -99,16 +99,21 @@ export class CertificatesService implements OnApplicationBootstrap {
     const strict = options?.strict ?? false;
 
     if (this.syncInFlight) {
-      return this.syncInFlight;
+      return this.finishSyncAwait(this.syncInFlight, strict);
     }
 
-    const run = this.performSyncFromServer(force, strict);
-    this.syncInFlight = run.finally(() => {
-      if (this.syncInFlight === run) {
+    if (!force && this.isSyncCacheFresh()) {
+      return { synced: 0, removed: 0, skipped: true };
+    }
+
+    const run = this.performSyncFromServer(force);
+    const inflight = run.finally(() => {
+      if (this.syncInFlight === inflight) {
         this.syncInFlight = null;
       }
     });
-    return this.syncInFlight;
+    this.syncInFlight = inflight;
+    return this.finishSyncAwait(inflight, strict);
   }
 
   async list(
@@ -320,20 +325,12 @@ export class CertificatesService implements OnApplicationBootstrap {
     return this.lastSyncedAt !== null && Date.now() - this.lastSyncedAt < CERT_SYNC_TTL_MS;
   }
 
-  private async performSyncFromServer(
-    force: boolean,
+  private async finishSyncAwait(
+    promise: Promise<CertificateSyncResult>,
     strict: boolean,
   ): Promise<CertificateSyncResult> {
-    if (!force && this.isSyncCacheFresh()) {
-      return { synced: 0, removed: 0, skipped: true };
-    }
-
-    let fetched: ManagedCertificate[];
-    let truncated = false;
     try {
-      const result = await this.fetchAllCertificatesFromServer();
-      fetched = result.items;
-      truncated = result.truncated;
+      return await promise;
     } catch (error) {
       if (strict) {
         throw error;
@@ -354,12 +351,24 @@ export class CertificatesService implements OnApplicationBootstrap {
       );
       return { synced: 0, removed: 0, skipped: true };
     }
+  }
+
+  private async performSyncFromServer(force: boolean): Promise<CertificateSyncResult> {
+    if (!force && this.isSyncCacheFresh()) {
+      return { synced: 0, removed: 0, skipped: true };
+    }
+
+    const result = await this.fetchAllCertificatesFromServer();
+    const fetched = result.items;
+    const truncated = result.truncated;
 
     const valid: ManagedCertificate[] = [];
+    let hasInvalidItems = false;
     for (const item of fetched) {
       const parsed = managedCertificateSchema.safeParse(item);
       if (!parsed.success) {
         this.logger.warn('Skipping invalid certificate metadata from КриптоАРМ Server');
+        hasInvalidItems = true;
         continue;
       }
       valid.push(parsed.data);
@@ -368,6 +377,7 @@ export class CertificatesService implements OnApplicationBootstrap {
     const keepKeys = new Set(valid.map((cert) => certificateIdentityKey(cert)));
     let synced = 0;
     let removed = 0;
+    const allowStaleDeletion = !truncated && !hasInvalidItems;
 
     await this.sequelize.transaction(async (transaction) => {
       for (const cert of valid) {
@@ -382,7 +392,7 @@ export class CertificatesService implements OnApplicationBootstrap {
         synced += 1;
       }
 
-      if (!truncated) {
+      if (allowStaleDeletion) {
         const activeRows = await this.certificates.findAll({
           where: { revokedAt: null },
           attributes: ['id', 'store', 'thumbprintSha1'],
@@ -495,10 +505,7 @@ function certificateMetadata(row: CertificateMetadata): Record<string, unknown> 
   };
 }
 
-function certificateIdentityKey(input: {
-  store: CertStore;
-  thumbprintSha1: string;
-}): string {
+function certificateIdentityKey(input: { store: CertStore; thumbprintSha1: string }): string {
   return `${input.store}:${input.thumbprintSha1.toLowerCase()}`;
 }
 

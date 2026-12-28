@@ -304,11 +304,105 @@ describe('CertificatesService', () => {
     expect(listCertificates).not.toHaveBeenCalled();
   });
 
+  it('clears syncInFlight so a second sequential sync hits the server again', async () => {
+    listCertificates.mockResolvedValue({ items: [sample], nextCursor: null });
+    upsert.mockResolvedValue([{}]);
+
+    await service.syncFromServer({ force: true, strict: true });
+    listCertificates.mockClear();
+    await service.syncFromServer({ force: true, strict: true });
+
+    expect(listCertificates).toHaveBeenCalledTimes(1);
+    expect(service['syncInFlight']).toBeNull();
+  });
+
+  it('rejects strict sync joining an in-flight non-strict sync that fails on the server', async () => {
+    let rejectList!: (error: Error) => void;
+    listCertificates.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        rejectList = reject;
+      }),
+    );
+
+    const nonStrict = service.syncFromServer({ force: true, strict: false });
+    const strict = service.syncFromServer({ force: true, strict: true });
+    rejectList(new BadGatewayException('upstream'));
+
+    await expect(strict).rejects.toBeInstanceOf(BadGatewayException);
+    await expect(nonStrict).resolves.toEqual({ synced: 0, removed: 0, skipped: true });
+    expect(listCertificates).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not delete revoked rows when removing stale active metadata', async () => {
+    listCertificates.mockResolvedValue({
+      items: [{ ...sample, thumbprintSha1: 'AA11' }],
+      nextCursor: null,
+    });
+    upsert.mockResolvedValue([{}]);
+    findAll.mockResolvedValue([
+      { id: 'active-stale', store: 'MY', thumbprintSha1: 'ff00' },
+      { id: 'still-active', store: 'MY', thumbprintSha1: 'aa11' },
+    ]);
+    destroy.mockResolvedValueOnce(1);
+
+    await service.syncFromServer({ force: true, strict: true });
+
+    expect(findAll).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { revokedAt: null },
+      }),
+    );
+    expect(destroy).toHaveBeenCalledWith({
+      where: { id: ['active-stale'] },
+      transaction: expect.any(Object),
+    });
+  });
+
+  it('skips stale deletion when pagination is truncated', async () => {
+    jest
+      .spyOn(
+        service as CertificatesService & {
+          fetchAllCertificatesFromServer: () => Promise<{
+            items: ManagedCertificate[];
+            truncated: boolean;
+          }>;
+        },
+        'fetchAllCertificatesFromServer',
+      )
+      .mockResolvedValue({ items: [sample], truncated: true });
+    upsert.mockResolvedValue([{}]);
+    findAll.mockResolvedValue([{ id: 'would-be-stale', store: 'MY', thumbprintSha1: 'ff00' }]);
+
+    const result = await service.syncFromServer({ force: true, strict: true });
+
+    expect(result.synced).toBe(1);
+    expect(destroy).not.toHaveBeenCalled();
+  });
+
+  it('skips stale deletion when any fetched certificate metadata is invalid', async () => {
+    listCertificates.mockResolvedValue({
+      items: [
+        { ...sample, thumbprintSha1: 'AA11' },
+        { ...sample, thumbprintSha1: 'not-hex!' },
+      ],
+      nextCursor: null,
+    });
+    upsert.mockResolvedValue([{}]);
+    findAll.mockResolvedValue([{ id: 'would-be-stale', store: 'MY', thumbprintSha1: 'ff00' }]);
+
+    const result = await service.syncFromServer({ force: true, strict: true });
+
+    expect(result.synced).toBe(1);
+    expect(destroy).not.toHaveBeenCalled();
+  });
+
   it('deduplicates concurrent sync calls', async () => {
     let resolveList!: (value: { items: ManagedCertificate[]; nextCursor: null }) => void;
-    const pendingList = new Promise<{ items: ManagedCertificate[]; nextCursor: null }>((resolve) => {
-      resolveList = resolve;
-    });
+    const pendingList = new Promise<{ items: ManagedCertificate[]; nextCursor: null }>(
+      (resolve) => {
+        resolveList = resolve;
+      },
+    );
     listCertificates.mockReturnValueOnce(pendingList);
     upsert.mockResolvedValue([{}]);
     findAll.mockResolvedValue([]);
