@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api/client';
 import { auditApi } from '../api/auditApi';
-import type { JournalListFilters } from '../api/audit-types';
+import type { AuditListItem, JournalListFilters } from '../api/audit-types';
 import { useAuth } from '../auth/AuthProvider';
 import { InfiniteList } from '../components/InfiniteList';
 import {
@@ -11,6 +11,7 @@ import {
   emptyJournalFilters,
   serializeJournalFilters,
 } from '../components/JournalFilters';
+import { JournalEventDetailsModal } from '../components/JournalEventDetailsModal';
 import { JournalEventRow } from '../components/JournalEventRow';
 import { Icon } from '../components/Icon';
 import { PageTitle } from '../components/PageTitle';
@@ -23,6 +24,7 @@ export function JournalPage() {
   const [exportBusy, setExportBusy] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportTruncatedWarning, setExportTruncatedWarning] = useState<string | null>(null);
+  const [detailsItem, setDetailsItem] = useState<AuditListItem | null>(null);
 
   const canExport = user ? hasPermission(user.role, 'journal.export') : false;
 
@@ -108,7 +110,9 @@ export function JournalPage() {
           />
         }
         getItemKey={(item) => item.id}
-        renderItem={(item) => <JournalEventRow item={item} />}
+        renderItem={(item) => (
+          <JournalEventRow item={item} onOpenDetails={() => setDetailsItem(item)} />
+        )}
         labels={{
           search: t('journal.search'),
           empty: t('journal.empty'),
@@ -117,6 +121,7 @@ export function JournalPage() {
           retry: t('list.retry'),
         }}
       />
+      <JournalEventDetailsModal item={detailsItem} onClose={() => setDetailsItem(null)} />
     </section>
   );
 }

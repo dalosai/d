@@ -45,6 +45,8 @@ export {
   ingestServerEventsRequestSchema,
   ingestServerEventsResponseSchema,
   SERVER_EVENT_KINDS,
+  SERVER_EVENT_METADATA_MAX_COLLECTION_ENTRIES,
+  SERVER_EVENT_METADATA_MAX_DEPTH,
   SERVER_EVENT_OBJECT_TYPE,
   serverEventAction,
   serverEventSchema,

@@ -28,14 +28,19 @@
       "occurredAt": "<ISO 8601 с offset>",
       "kind": "sign" | "verify" | "error" | "config.applied" | "config.restart-required",
       "message": "<строка 1..8192>",
-      "metadata": { "<ключ>": "<string|number|boolean|null>" }
+      "ip": "<опционально, IP клиента сервера, до 128 символов>",
+      "userAgent": "<опционально, User-Agent клиента, до 512 символов>",
+      "metadata": {
+        "<ключ>": "<скаляр | массив | вложенный объект, глубина ≤ 5>"
+      }
     }
   ]
 }
 ```
 
 - Не больше **500** событий в одном запросе.
-- Невалидное тело — **400** (`BadRequestException` с flatten Zod).
+- `metadata` принимает JSON-скаляры, массивы и вложенные объекты с **максимальной глубиной 5** и ограничением на число ключей/элементов в коллекции (см. `SERVER_EVENT_METADATA_MAX_DEPTH` и `SERVER_EVENT_METADATA_MAX_COLLECTION_ENTRIES` в `packages/contracts`). После маппинга в журнал действует лимит **32 KiB** UTF-8 на итоговый `metadata` строки (`SERVER_EVENT_JOURNAL_METADATA_MAX_BYTES` в `apps/api`).
+- Невалидное тело (в том числе слишком глубокий JSON) — **400** (`BadRequestException` с flatten Zod).
 
 Ответ **201**, JSON:
 
@@ -47,16 +52,30 @@
 
 Маппинг в журнал (`mapServerEvent` в `apps/api/src/management/server-event-ingest.service.ts`):
 
-| Поле события | Колонка / метаданные журнала                              |
-| ------------ | --------------------------------------------------------- |
-| `id`         | `object_id`                                               |
-| `kind`       | `action` = `server.<kind>` (`serverEventAction`)          |
-| `message`    | `metadata.message` (оригинал в `metadata`, не в action)   |
-| `occurredAt` | `metadata.serverOccurredAt`                               |
-| —            | `metadata.source` = `server`, `metadata.kind`             |
-| `metadata`   | мержится в `metadata` журнала (без перезаписи полей выше) |
+| Поле события | Колонка / метаданные журнала                                 |
+| ------------ | ------------------------------------------------------------ |
+| `id`         | `object_id`                                                  |
+| `kind`       | `action` = `server.<kind>` (`serverEventAction`)             |
+| `message`    | `metadata.message` (оригинал в `metadata`, не в action)      |
+| `occurredAt` | `metadata.serverOccurredAt`                                  |
+| —            | `metadata.source` = `server`, `metadata.kind`                |
+| `metadata`   | мержится в `metadata` журнала (без перезаписи полей выше)    |
+| `ip`         | колонка `ip` в журнале; fallback — строка `metadata.ip`      |
+| `userAgent`  | колонка `user_agent`; fallback — строка `metadata.userAgent` |
 
-Допустимые значения `metadata` на консоли — только JSON-скаляры (строка, число, boolean, `null`); вложенных объектов и массивов схема не принимает.
+`metadata` на консоли — структурированный JSON (скаляры, массивы, объекты) в пределах глубины и размера. Рекомендуемые поля от КриптоАРМ Server:
+
+| Поле                       | Назначение                                                                 |
+| -------------------------- | -------------------------------------------------------------------------- |
+| `method`, `path`           | HTTP-метод и путь операции                                                 |
+| `statusCode`, `durationMs` | код ответа и длительность, мс                                              |
+| `requestId`                | correlation id запроса                                                     |
+| `format`                   | `pades` / `cms` / `xml`                                                    |
+| `request`                  | query/флаги/размер файла/имя файла **без** сырых байтов документа          |
+| `response`                 | `valid`, `signersCount`, `thumbprint`/`thumbprintSha1`, `algorithm` и т.п. |
+| `error`                    | `code`, `message`, `cspCode`, `details` **без** стека и секретов           |
+
+**Строгое редактирование (как и раньше):** в payload не попадают base64 DER/PDF/XML, пароли, PIN, токены, байты PFX, значения secret-ключей из конфигурации, полные stack trace.
 
 ## Поведение на сервере v1.5.1
 
@@ -114,7 +133,7 @@
 ### Содержимое `message` и `metadata`
 
 - `message` — краткий текст для оператора (язык как у продукта сейчас), до 8 KiB.
-- Допустимо в `metadata`: `format` (`pades` / `cms` / `xml`), `thumbprintSha1`, `algorithm`, `revision` (число), HTTP-статус как число, короткий код ошибки CSP **без** stderr целиком.
+- Допустимо в `metadata`: рекомендуемые поля из таблицы выше; вложенные `request` / `response` / `error`; скаляры `thumbprintSha1`, `revision`, HTTP-статус, код CSP **без** stderr целиком.
 - **Запрещено:** base64 DER/PDF/XML, фрагменты документов, пароли и PIN, строки из `values` для secret-ключей, содержимое multipart.
 - Перед постановкой в очередь — assert/фильтр: ключи `password`, `derBase64`, `pfx`, `document`, `body` и т.п. не попадают в payload; при нарушении — не отправлять, одна строка лога `management: event omitted (forbidden field)`.
 

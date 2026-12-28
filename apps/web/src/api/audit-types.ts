@@ -8,6 +8,8 @@ export interface AuditListItem {
   action: string;
   objectType: string | null;
   objectId: string | null;
+  ip: string | null;
+  userAgent: string | null;
   metadata: Record<string, unknown>;
 }
 

@@ -22,9 +22,29 @@ describe('audit CSV export', () => {
       action: 'test',
       objectType: null,
       objectId: null,
+      ip: null,
+      userAgent: null,
       metadata: {},
     });
     expect(row).toContain("' =evil@example.com");
+  });
+
+  it('stringifies nested metadata for CSV cells', () => {
+    const row = auditEventToCsvRow({
+      id: 'id-2',
+      occurredAt: '2026-01-01T00:00:00.000Z',
+      actorUserId: null,
+      actorEmail: null,
+      action: 'server.sign',
+      objectType: 'server.event',
+      objectId: 'evt-1',
+      ip: '203.0.113.1',
+      userAgent: null,
+      metadata: { request: { format: 'pades' }, statusCode: 200 },
+    });
+    expect(row).toContain('pades');
+    expect(row).toContain('statusCode');
+    expect(row).not.toContain('[object Object]');
   });
 
   it('quotes fields that contain commas and escapes formula cells', () => {
@@ -36,6 +56,8 @@ describe('audit CSV export', () => {
       action: 'test',
       objectType: 'note',
       objectId: 'obj,1',
+      ip: null,
+      userAgent: null,
       metadata: { note: 'plain' },
     });
     expect(row).toContain("'=evil@example.com");

@@ -51,7 +51,34 @@ const loginEvent = {
   action: 'auth.login',
   objectType: null,
   objectId: null,
+  ip: null,
+  userAgent: null,
   metadata: {},
+};
+
+const serverSignEvent = {
+  id: 'e-server-sign',
+  occurredAt: '2026-02-01T12:00:00.000Z',
+  actorUserId: null,
+  actorEmail: null,
+  action: 'server.sign',
+  objectType: 'server.event',
+  objectId: 'evt-sign-1',
+  ip: '203.0.113.44',
+  userAgent: 'DemoClient/1.0',
+  metadata: {
+    source: 'server',
+    kind: 'sign',
+    message: 'Signed',
+    serverOccurredAt: '2026-02-01T12:00:00.000Z',
+    method: 'POST',
+    path: '/api/v1/sign',
+    statusCode: 200,
+    durationMs: 120,
+    request: { format: 'pades' },
+    response: { valid: true },
+    error: null,
+  },
 };
 
 describe('JournalPage', () => {
@@ -73,6 +100,8 @@ describe('JournalPage', () => {
       objectType: 'certificate',
       objectId: 'cert-1',
       metadata: {},
+      ip: null,
+      userAgent: null,
     };
     const fetchMock = vi.fn(async (input: RequestInfo, _init?: RequestInit) => {
       const url = String(input);
@@ -344,6 +373,43 @@ describe('JournalPage', () => {
     expect(
       await screen.findByText(/В выгрузку попали не все записи: лимит — 10000 строк/),
     ).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it('opens the journal details modal and closes it with Escape', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ items: [serverSignEvent], nextCursor: null }),
+      })),
+    );
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+    });
+
+    render(
+      <I18nextProvider i18n={i18n}>
+        <JournalPage />
+      </I18nextProvider>,
+    );
+
+    await screen.findByText('server.sign');
+    await user.click(screen.getByRole('button', { name: 'Подробнее' }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toBeInTheDocument();
+    expect(dialog).toHaveTextContent('203.0.113.44');
+    expect(dialog).toHaveTextContent('DemoClient/1.0');
+    expect(dialog).toHaveTextContent('pades');
+    expect(dialog).toHaveTextContent('"valid": true');
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
     vi.unstubAllGlobals();
   });
 });

@@ -263,6 +263,53 @@ describe('management config against PostgreSQL', () => {
     await expect(app.get(AuditService).verifyHashChain()).resolves.toEqual({ ok: true });
   });
 
+  it('ingests structured metadata with client ip and user agent', async () => {
+    const payload = {
+      events: [
+        {
+          id: 'server-evt-rich-1',
+          occurredAt: '2026-05-10T15:00:00+03:00',
+          kind: 'sign',
+          message: 'Signed with details',
+          ip: '203.0.113.55',
+          userAgent: 'ServerTestClient/1.0',
+          metadata: {
+            method: 'POST',
+            path: '/api/v1/sign',
+            statusCode: 200,
+            request: { format: 'pades', flags: ['detach'] },
+            response: { valid: true, signersCount: 1 },
+          },
+        },
+      ],
+    };
+
+    const ingest = await http()
+      .post('/api/management/events')
+      .set('Authorization', `Bearer ${managementToken}`)
+      .send(payload)
+      .expect(201);
+    expect(ingest.body).toEqual({ accepted: 1 });
+
+    const admin = await adminToken();
+    const journal = await http()
+      .get('/api/audit-events?action=server.sign&limit=20')
+      .set('Authorization', `Bearer ${admin}`)
+      .expect(200);
+    const row = journal.body.items.find(
+      (item: { objectId: string }) => item.objectId === 'server-evt-rich-1',
+    );
+    expect(row).toMatchObject({
+      ip: '203.0.113.55',
+      userAgent: 'ServerTestClient/1.0',
+      metadata: expect.objectContaining({
+        method: 'POST',
+        request: { format: 'pades', flags: ['detach'] },
+        response: { valid: true, signersCount: 1 },
+      }),
+    });
+  });
+
   it('rolls back the entire ingest batch when a journal append fails mid-batch', async () => {
     const events = app.get<typeof AuditEvent>(getModelToken(AuditEvent));
     const before = await events.count();

@@ -35,6 +35,22 @@ export class ServerEventIngestService {
   }
 }
 
+function resolveServerEventIp(event: ServerEvent): string | null {
+  if (event.ip !== undefined && event.ip !== null) {
+    return event.ip;
+  }
+  const fromMeta = event.metadata?.ip;
+  return typeof fromMeta === 'string' ? fromMeta : null;
+}
+
+function resolveServerEventUserAgent(event: ServerEvent): string | null {
+  if (event.userAgent !== undefined && event.userAgent !== null) {
+    return event.userAgent;
+  }
+  const fromMeta = event.metadata?.userAgent;
+  return typeof fromMeta === 'string' ? fromMeta : null;
+}
+
 export function mapServerEvent(event: ServerEvent) {
   return {
     action: serverEventAction(event.kind),
@@ -42,6 +58,8 @@ export function mapServerEvent(event: ServerEvent) {
     actorEmail: null,
     objectType: SERVER_EVENT_OBJECT_TYPE,
     objectId: event.id,
+    ip: resolveServerEventIp(event),
+    userAgent: resolveServerEventUserAgent(event),
     metadata: {
       ...(event.metadata ?? {}),
       source: 'server',
