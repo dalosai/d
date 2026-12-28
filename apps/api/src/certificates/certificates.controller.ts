@@ -14,6 +14,7 @@ import {
 import {
   ApiBearerAuth,
   ApiBody,
+  ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
   ApiParam,
@@ -96,7 +97,7 @@ export class CertificatesController {
       },
     },
   })
-  @ApiOkResponse({ description: 'Импортированный сертификат' })
+  @ApiCreatedResponse({ description: 'Импортированный сертификат' })
   @ApiStandardErrors('400', '401', '403', '502')
   import(@Body() body: unknown, @Req() request: AuthedRequest): Promise<StoredCertificate> {
     try {
@@ -178,7 +179,7 @@ export class CertificatesController {
   @ApiOperation({ summary: 'Отозвать сертификат', description: 'Только ADMIN.' })
   @ApiParam({ name: 'store', enum: ['ROOT', 'CA', 'MY'] })
   @ApiParam({ name: 'thumbprint', example: EXAMPLE_THUMBPRINT })
-  @ApiOkResponse({ schema: { example: { ok: true } } })
+  @ApiCreatedResponse({ schema: { example: { ok: true } } })
   @ApiStandardErrors('401', '403', '404', '502')
   async revoke(
     @Param('store') store: string,

@@ -107,7 +107,6 @@ export class AuthController {
         accessToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9…',
         tokenType: 'Bearer',
         expiresIn: 900,
-        user: { id: '550e8400-e29b-41d4-a716-446655440000', email: EXAMPLE_EMAIL, role: 'ADMIN' },
       },
     },
   })

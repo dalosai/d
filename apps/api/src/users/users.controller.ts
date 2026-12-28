@@ -13,6 +13,7 @@ import {
 import {
   ApiBearerAuth,
   ApiBody,
+  ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
   ApiParam,
@@ -62,7 +63,7 @@ export class UsersController {
       },
     },
   })
-  @ApiOkResponse({ description: 'Созданный пользователь' })
+  @ApiCreatedResponse({ description: 'Созданный пользователь' })
   @ApiStandardErrors('400', '401', '403', '409')
   create(@Body() body: unknown, @Req() request: AuthedRequest): Promise<ConsoleUser> {
     try {
@@ -86,7 +87,7 @@ export class UsersController {
   @ApiOkResponse({
     schema: {
       example: {
-        items: [{ id: EXAMPLE_UUID, email: EXAMPLE_EMAIL, role: 'ADMIN' }],
+        items: [{ id: EXAMPLE_UUID, email: EXAMPLE_EMAIL, role: 'ADMIN', disabled: false }],
         nextCursor: null,
       },
     },
@@ -102,16 +103,16 @@ export class UsersController {
   @Patch(':id')
   @ApiOperation({
     summary: 'Изменить пользователя',
-    description: 'Смена роли, блокировка, сброс пароля.',
+    description: 'Смена роли или флага `disabled`. Нужно хотя бы одно из полей.',
   })
   @ApiParam({ name: 'id', format: 'uuid', example: EXAMPLE_UUID })
   @ApiBody({
     schema: {
       type: 'object',
+      minProperties: 1,
       properties: {
         role: { type: 'string', enum: ['ADMIN', 'OPERATOR'] },
-        disabled: { type: 'boolean' },
-        password: { type: 'string', format: 'password' },
+        disabled: { type: 'boolean', example: false },
       },
     },
   })

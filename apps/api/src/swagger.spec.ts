@@ -116,6 +116,13 @@ describe('Swagger', () => {
       expect(json.body.paths).toHaveProperty(path);
     }
 
+    const yaml = await request(server).get('/api/docs-yaml').expect(200);
+    expect(yaml.headers['content-type']).toMatch(/text\/yaml/);
+    expect(yaml.text).toContain('openapi:');
+
+    await request(server).get('/api/docs/swagger-ui.css').expect(200);
+    await request(server).get('/api/docs/swagger-ui-bundle.js').expect(200);
+
     await app.close();
   });
 
