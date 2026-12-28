@@ -1,10 +1,13 @@
 import {
+  BadGatewayException,
   BadRequestException,
+  GatewayTimeoutException,
   Inject,
   Injectable,
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  OnApplicationBootstrap,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/sequelize';
 import { Op, type Transaction } from 'sequelize';
@@ -25,6 +28,17 @@ import { AUDIT_RECORDER, type AuditRecorder } from '../audit/audit-recorder';
 import { CertificateMetadata } from '../database/models/certificate-metadata.model';
 import { managedCertificateSchema } from '../server-management/managed-certificate.schema';
 import { SERVER_MANAGEMENT } from '../server-management/server-management.tokens';
+import { ServerNotConfiguredException } from '../server-management/server-not-configured.error';
+
+export const CERT_SYNC_TTL_MS = 30_000;
+const CERT_SYNC_MAX_PAGES = 200;
+const CERT_SYNC_PAGE_LIMIT = 100;
+
+export interface CertificateSyncResult {
+  synced: number;
+  removed: number;
+  skipped?: boolean;
+}
 
 export interface CertificateActor extends AuditClientContext {
   actorUserId: string;
@@ -32,8 +46,10 @@ export interface CertificateActor extends AuditClientContext {
 }
 
 @Injectable()
-export class CertificatesService {
+export class CertificatesService implements OnApplicationBootstrap {
   private readonly logger = new Logger(CertificatesService.name);
+  private lastSyncedAt: number | null = null;
+  private syncInFlight: Promise<CertificateSyncResult> | null = null;
 
   constructor(
     @InjectModel(CertificateMetadata)
@@ -42,6 +58,18 @@ export class CertificatesService {
     @Inject(AUDIT_RECORDER) private readonly audit: AuditRecorder,
     @InjectConnection() private readonly sequelize: Sequelize,
   ) {}
+
+  onApplicationBootstrap(): void {
+    if (!this.autoSyncEnabled()) {
+      return;
+    }
+    void this.syncFromServer({ force: true, strict: false }).catch((error) => {
+      this.logger.warn(
+        'Initial certificate sync from КриптоАРМ Server failed',
+        error instanceof Error ? error.stack : error,
+      );
+    });
+  }
 
   async upsertFromManaged(input: ManagedCertificate): Promise<StoredCertificate> {
     const parsed = managedCertificateSchema.safeParse(input);
@@ -63,12 +91,43 @@ export class CertificatesService {
     return toManaged(row);
   }
 
+  async syncFromServer(options?: {
+    force?: boolean;
+    strict?: boolean;
+  }): Promise<CertificateSyncResult> {
+    const force = options?.force ?? false;
+    const strict = options?.strict ?? false;
+
+    if (this.syncInFlight) {
+      return this.syncInFlight;
+    }
+
+    const run = this.performSyncFromServer(force, strict);
+    this.syncInFlight = run.finally(() => {
+      if (this.syncInFlight === run) {
+        this.syncInFlight = null;
+      }
+    });
+    return this.syncInFlight;
+  }
+
   async list(
     rawLimit: unknown,
     rawCursor: unknown,
     rawQuery: unknown,
     rawStore: unknown,
   ): Promise<CursorPage<StoredCertificate>> {
+    if (this.autoSyncEnabled()) {
+      try {
+        await this.syncFromServer({ force: false, strict: false });
+      } catch (error) {
+        this.logger.warn(
+          'Certificate list sync skipped after an unexpected error',
+          error instanceof Error ? error.stack : error,
+        );
+      }
+    }
+
     const limit = clampPageLimit(rawLimit);
     const cursor = decodeCursor(rawCursor);
     const q = normalizeSearch(rawQuery);
@@ -253,6 +312,135 @@ export class CertificatesService {
     });
   }
 
+  private autoSyncEnabled(): boolean {
+    return process.env.NODE_ENV !== 'test';
+  }
+
+  private isSyncCacheFresh(): boolean {
+    return this.lastSyncedAt !== null && Date.now() - this.lastSyncedAt < CERT_SYNC_TTL_MS;
+  }
+
+  private async performSyncFromServer(
+    force: boolean,
+    strict: boolean,
+  ): Promise<CertificateSyncResult> {
+    if (!force && this.isSyncCacheFresh()) {
+      return { synced: 0, removed: 0, skipped: true };
+    }
+
+    let fetched: ManagedCertificate[];
+    let truncated = false;
+    try {
+      const result = await this.fetchAllCertificatesFromServer();
+      fetched = result.items;
+      truncated = result.truncated;
+    } catch (error) {
+      if (strict) {
+        throw error;
+      }
+      if (error instanceof ServerNotConfiguredException) {
+        return { synced: 0, removed: 0, skipped: true };
+      }
+      if (error instanceof BadGatewayException || error instanceof GatewayTimeoutException) {
+        this.logger.warn(
+          'Certificate sync from КриптоАРМ Server failed; serving cached metadata',
+          error instanceof Error ? error.message : error,
+        );
+        return { synced: 0, removed: 0, skipped: true };
+      }
+      this.logger.warn(
+        'Certificate sync from КриптоАРМ Server failed',
+        error instanceof Error ? error.stack : error,
+      );
+      return { synced: 0, removed: 0, skipped: true };
+    }
+
+    const valid: ManagedCertificate[] = [];
+    for (const item of fetched) {
+      const parsed = managedCertificateSchema.safeParse(item);
+      if (!parsed.success) {
+        this.logger.warn('Skipping invalid certificate metadata from КриптоАРМ Server');
+        continue;
+      }
+      valid.push(parsed.data);
+    }
+
+    const keepKeys = new Set(valid.map((cert) => certificateIdentityKey(cert)));
+    let synced = 0;
+    let removed = 0;
+
+    await this.sequelize.transaction(async (transaction) => {
+      for (const cert of valid) {
+        const payload = fromManaged(cert);
+        await this.certificates.upsert(
+          { ...payload, revokedAt: null },
+          {
+            conflictFields: ['store', 'thumbprint_sha1'],
+            transaction,
+          },
+        );
+        synced += 1;
+      }
+
+      if (!truncated) {
+        const activeRows = await this.certificates.findAll({
+          where: { revokedAt: null },
+          attributes: ['id', 'store', 'thumbprintSha1'],
+          transaction,
+        });
+        const staleIds = activeRows
+          .filter((row) => !keepKeys.has(certificateIdentityKey(row)))
+          .map((row) => row.id);
+        if (staleIds.length > 0) {
+          removed = await this.certificates.destroy({
+            where: { id: staleIds },
+            transaction,
+          });
+        }
+      }
+    });
+
+    this.lastSyncedAt = Date.now();
+    return { synced, removed };
+  }
+
+  private async fetchAllCertificatesFromServer(): Promise<{
+    items: ManagedCertificate[];
+    truncated: boolean;
+  }> {
+    const items: ManagedCertificate[] = [];
+    let cursor: string | null = null;
+    const seenCursors = new Set<string>();
+    let pages = 0;
+
+    while (pages < CERT_SYNC_MAX_PAGES) {
+      const page = await this.server.listCertificates({
+        cursor,
+        limit: CERT_SYNC_PAGE_LIMIT,
+      });
+
+      items.push(...page.items);
+      pages += 1;
+
+      if (!page.nextCursor) {
+        return { items, truncated: false };
+      }
+      if (seenCursors.has(page.nextCursor)) {
+        this.logger.warn(
+          'Certificate sync aborted: repeating cursor from КриптоАРМ Server pagination',
+        );
+        throw new BadGatewayException('Invalid certificate pagination from КриптоАРМ Server');
+      }
+      seenCursors.add(page.nextCursor);
+      cursor = page.nextCursor;
+    }
+
+    this.logger.warn(
+      `Certificate sync truncated after ${CERT_SYNC_MAX_PAGES} pages; stale metadata rows were not removed`,
+    );
+    return { items, truncated: true };
+  }
+
   private async shouldCompensateServerImport(managed: ManagedCertificate): Promise<boolean> {
     try {
       const existing = await this.findStored(managed.store, managed.thumbprintSha1);
@@ -305,6 +493,13 @@ function certificateMetadata(row: CertificateMetadata): Record<string, unknown> 
     serial: row.serial,
     thumbprintSha1: row.thumbprintSha1,
   };
+}
+
+function certificateIdentityKey(input: {
+  store: CertStore;
+  thumbprintSha1: string;
+}): string {
+  return `${input.store}:${input.thumbprintSha1.toLowerCase()}`;
 }
 
 function importFailureReason(error: unknown): string {

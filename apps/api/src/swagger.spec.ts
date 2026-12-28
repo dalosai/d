@@ -64,6 +64,7 @@ const EXPECTED_PATHS = [
   '/api/users',
   '/api/settings',
   '/api/certificates',
+  '/api/certificates/sync',
   '/api/audit-events',
   '/api/management/config',
   '/api/management/events',

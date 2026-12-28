@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { BadGatewayException } from '@nestjs/common';
+import { BadGatewayException, GatewayTimeoutException } from '@nestjs/common';
 import { getConnectionToken, getModelToken } from '@nestjs/sequelize';
 import { Op } from 'sequelize';
 import { Test } from '@nestjs/testing';
@@ -7,6 +7,7 @@ import type { ManagedCertificate } from '@cryptoarm/contracts';
 import { AUDIT_RECORDER } from '../audit/audit-recorder';
 import { CertificateMetadata } from '../database/models/certificate-metadata.model';
 import { SERVER_MANAGEMENT } from '../server-management/server-management.tokens';
+import { ServerNotConfiguredException } from '../server-management/server-not-configured.error';
 import { CertificatesService, escapeLikePattern, toManaged } from './certificates.service';
 
 const sample: ManagedCertificate = {
@@ -28,40 +29,46 @@ describe('CertificatesService', () => {
   const upsert = jest.fn();
   const findAll = jest.fn();
   const findOne = jest.fn();
-  const destroy = jest.fn();
+  const destroy = jest.fn().mockResolvedValue(0);
   const save = jest.fn();
   const importCertificate = jest.fn();
   const exportCertificate = jest.fn();
   const deleteCertificate = jest.fn();
+  const listCertificates = jest.fn();
   const record = jest.fn();
   const transaction = jest.fn();
 
   const actor = { actorUserId: 'user-1', actorEmail: 'op@example.com' };
+  const originalNodeEnv = process.env.NODE_ENV;
 
   beforeEach(async () => {
+    process.env.NODE_ENV = 'development';
     upsert.mockReset();
     findAll.mockReset();
     findOne.mockReset();
     destroy.mockReset();
+    destroy.mockResolvedValue(0);
     save.mockReset();
     importCertificate.mockReset();
     exportCertificate.mockReset();
     deleteCertificate.mockReset();
+    listCertificates.mockReset();
     record.mockReset();
     transaction.mockReset();
     transaction.mockImplementation(async (callback: (t: object) => Promise<void>) => callback({}));
     findOne.mockResolvedValue(null);
+    findAll.mockResolvedValue([]);
 
     const moduleRef = await Test.createTestingModule({
       providers: [
         CertificatesService,
         {
           provide: getModelToken(CertificateMetadata),
-          useValue: { upsert, findAll, findOne },
+          useValue: { upsert, findAll, findOne, destroy },
         },
         {
           provide: SERVER_MANAGEMENT,
-          useValue: { importCertificate, exportCertificate, deleteCertificate },
+          useValue: { importCertificate, exportCertificate, deleteCertificate, listCertificates },
         },
         {
           provide: AUDIT_RECORDER,
@@ -75,6 +82,11 @@ describe('CertificatesService', () => {
     }).compile();
 
     service = moduleRef.get(CertificatesService);
+  });
+
+  afterEach(() => {
+    process.env.NODE_ENV = originalNodeEnv;
+    jest.useRealTimers();
   });
 
   it('upserts metadata from a management module certificate', async () => {
@@ -241,6 +253,117 @@ describe('CertificatesService', () => {
 
     expect(deleteCertificate).toHaveBeenCalledWith('MY', 'aa11');
     expect(upsert).toHaveBeenCalled();
+  });
+
+  it('syncs certificates from all server stores across pages', async () => {
+    const rootCert: ManagedCertificate = { ...sample, store: 'ROOT', thumbprintSha1: 'CC11' };
+    const caCert: ManagedCertificate = { ...sample, store: 'CA', thumbprintSha1: 'DD22' };
+    listCertificates
+      .mockResolvedValueOnce({ items: [rootCert], nextCursor: 'page-2' })
+      .mockResolvedValueOnce({ items: [caCert, sample], nextCursor: null });
+    upsert.mockResolvedValue([{}]);
+
+    const result = await service.syncFromServer({ force: true, strict: true });
+
+    expect(result).toEqual({ synced: 3, removed: 0 });
+    expect(listCertificates).toHaveBeenCalledTimes(2);
+    expect(listCertificates.mock.calls[0]?.[0]).toEqual({ cursor: null, limit: 100 });
+    expect(listCertificates.mock.calls[1]?.[0]).toEqual({ cursor: 'page-2', limit: 100 });
+    expect(upsert).toHaveBeenCalledTimes(3);
+    expect(upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ store: 'ROOT', revokedAt: null }),
+      expect.objectContaining({ conflictFields: ['store', 'thumbprint_sha1'] }),
+    );
+  });
+
+  it('removes stale active rows not returned by the server during sync', async () => {
+    listCertificates.mockResolvedValue({
+      items: [{ ...sample, thumbprintSha1: 'AA11' }],
+      nextCursor: null,
+    });
+    upsert.mockResolvedValue([{}]);
+    findAll.mockResolvedValue([
+      { id: 'active-stale', store: 'MY', thumbprintSha1: 'ff00' },
+      { id: 'kept', store: 'MY', thumbprintSha1: 'aa11' },
+    ]);
+    destroy.mockResolvedValueOnce(1);
+
+    const result = await service.syncFromServer({ force: true, strict: true });
+
+    expect(result.removed).toBe(1);
+    expect(destroy).toHaveBeenCalledWith({
+      where: { id: ['active-stale'] },
+      transaction: expect.any(Object),
+    });
+  });
+
+  it('skips sync within the TTL unless force is set', async () => {
+    (service as CertificatesService & { lastSyncedAt: number | null }).lastSyncedAt = Date.now();
+    const cached = await service.syncFromServer({ force: false, strict: true });
+    expect(cached).toEqual({ synced: 0, removed: 0, skipped: true });
+    expect(listCertificates).not.toHaveBeenCalled();
+  });
+
+  it('deduplicates concurrent sync calls', async () => {
+    let resolveList!: (value: { items: ManagedCertificate[]; nextCursor: null }) => void;
+    const pendingList = new Promise<{ items: ManagedCertificate[]; nextCursor: null }>((resolve) => {
+      resolveList = resolve;
+    });
+    listCertificates.mockReturnValueOnce(pendingList);
+    upsert.mockResolvedValue([{}]);
+    findAll.mockResolvedValue([]);
+
+    const first = service.syncFromServer({ force: true, strict: true });
+    const second = service.syncFromServer({ force: true, strict: true });
+    resolveList({ items: [sample], nextCursor: null });
+
+    const [a, b] = await Promise.all([first, second]);
+    expect(a).toEqual(b);
+    expect(listCertificates).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns skipped when the server is not configured', async () => {
+    listCertificates.mockRejectedValue(new ServerNotConfiguredException());
+
+    const result = await service.syncFromServer({ force: true, strict: false });
+    expect(result).toEqual({ synced: 0, removed: 0, skipped: true });
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it('propagates configuration errors on strict sync', async () => {
+    listCertificates.mockRejectedValue(new ServerNotConfiguredException());
+    await expect(service.syncFromServer({ force: true, strict: true })).rejects.toBeInstanceOf(
+      ServerNotConfiguredException,
+    );
+  });
+
+  it('propagates upstream errors on strict sync', async () => {
+    listCertificates.mockRejectedValue(new BadGatewayException('upstream'));
+    await expect(service.syncFromServer({ force: true, strict: true })).rejects.toBeInstanceOf(
+      BadGatewayException,
+    );
+  });
+
+  it('still lists cached rows when background sync hits a transient server error', async () => {
+    listCertificates.mockRejectedValue(new GatewayTimeoutException());
+    findAll.mockResolvedValue([]);
+
+    await expect(service.list(10, null, null, null)).resolves.toEqual({
+      items: [],
+      nextCursor: null,
+    });
+    expect(findAll).toHaveBeenCalled();
+  });
+
+  it('aborts sync when the server repeats a pagination cursor', async () => {
+    listCertificates
+      .mockResolvedValueOnce({ items: [sample], nextCursor: 'loop' })
+      .mockResolvedValueOnce({ items: [], nextCursor: 'loop' });
+
+    await expect(service.syncFromServer({ force: true, strict: true })).rejects.toBeInstanceOf(
+      BadGatewayException,
+    );
+    expect(upsert).not.toHaveBeenCalled();
   });
 
   it('writes a failed import journal row and rethrows upstream errors', async () => {

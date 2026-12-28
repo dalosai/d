@@ -5,6 +5,7 @@ import {
   Delete,
   ForbiddenException,
   Get,
+  HttpCode,
   Param,
   Post,
   Query,
@@ -73,6 +74,25 @@ export class CertificatesController {
     @Query('store') store?: string,
   ): Promise<CursorPage<StoredCertificate>> {
     return this.certificates.list(limit, cursor, q, store);
+  }
+
+  @Post('sync')
+  @HttpCode(200)
+  @RequirePermission('certificates.read')
+  @ApiOperation({
+    summary: 'Синхронизация сертификатов с сервером',
+    description:
+      'Загружает актуальный список из КриптоАРМ Server и обновляет локальные метаданные. Доступно ADMIN и OPERATOR.',
+  })
+  @ApiOkResponse({
+    description: 'Результат синхронизации',
+    schema: {
+      example: { synced: 12, removed: 1 },
+    },
+  })
+  @ApiStandardErrors('401', '403', '502', '503', '504')
+  sync(): Promise<{ synced: number; removed: number }> {
+    return this.certificates.syncFromServer({ force: true, strict: true });
   }
 
   @Post('import')
