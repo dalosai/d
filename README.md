@@ -21,7 +21,7 @@ pnpm db:migrate
 pnpm dev
 ```
 
-API: <http://localhost:3000/health>. Интерфейс: <http://localhost:5173>.
+API: <http://localhost:3000/health>. Документация OpenAPI (Swagger UI): <http://localhost:3000/api/docs> (отключить: `SWAGGER_ENABLED=false` в `.env`). Интерфейс: <http://localhost:5173>.
 
 ## Консоль отдельно от сервера
 
@@ -31,7 +31,7 @@ API: <http://localhost:3000/health>. Интерфейс: <http://localhost:5173>
 docker compose up -d --build
 ```
 
-Интерфейс: <http://localhost:8080>. API с хоста: <http://localhost:3000>.
+Интерфейс: <http://localhost:8080>. API с хоста: <http://localhost:3000>. Swagger через nginx: <http://localhost:8080/api/docs> (прокси на тот же API).
 
 Если КриптоАРМ Server уже запущен на другой машине или в другом compose, укажите, как до него дойти. Оба значения задаются вместе:
 

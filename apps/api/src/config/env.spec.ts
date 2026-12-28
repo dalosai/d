@@ -13,7 +13,13 @@ describe('validateEnv', () => {
     expect(env.JWT_REFRESH_TTL_SECONDS).toBe(1_209_600);
     expect(env.OIDC_SCOPES).toBe('openid profile email');
     expect(env.OIDC_AUTO_CREATE).toBe(true);
+    expect(env.SWAGGER_ENABLED).toBe(true);
     expect(oidcEnabled(env)).toBe(false);
+  });
+
+  it('parses SWAGGER_ENABLED', () => {
+    expect(validateEnv({ ...base, SWAGGER_ENABLED: 'false' }).SWAGGER_ENABLED).toBe(false);
+    expect(validateEnv({ ...base, SWAGGER_ENABLED: '0' }).SWAGGER_ENABLED).toBe(false);
   });
 
   it('treats blank optional values as unset', () => {
