@@ -11,6 +11,15 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
+import {
   createConsoleUserSchema,
   updateConsoleUserSchema,
   type ConsoleUser,
@@ -24,16 +33,37 @@ import { PermissionsGuard } from '../auth/permissions.guard';
 import { RequirePermission } from '../auth/require-permission.decorator';
 import { auditContextFromRequest } from '../audit/audit-request-context';
 import { UsersService } from './users.service';
+import { ApiStandardErrors } from '../swagger/api-responses';
+import { EXAMPLE_EMAIL, EXAMPLE_UUID } from '../swagger/http-examples';
 
 type AuthedRequest = Request & { user: AccessTokenPayload };
 
 @Controller('users')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @RequirePermission('users.manage')
+@ApiTags('Users')
+@ApiBearerAuth('bearer')
 export class UsersController {
   constructor(private readonly users: UsersService) {}
 
   @Post()
+  @ApiOperation({
+    summary: 'Создать пользователя',
+    description: 'Только ADMIN. Создаёт локальную учётную запись консоли.',
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['email', 'password', 'role'],
+      properties: {
+        email: { type: 'string', format: 'email', example: 'operator@example.com' },
+        password: { type: 'string', format: 'password', example: 'OperatorPass123!' },
+        role: { type: 'string', enum: ['ADMIN', 'OPERATOR'] },
+      },
+    },
+  })
+  @ApiOkResponse({ description: 'Созданный пользователь' })
+  @ApiStandardErrors('400', '401', '403', '409')
   create(@Body() body: unknown, @Req() request: AuthedRequest): Promise<ConsoleUser> {
     try {
       return this.users.create(createConsoleUserSchema.parse(body), {
@@ -50,6 +80,18 @@ export class UsersController {
   }
 
   @Get()
+  @ApiOperation({ summary: 'Список пользователей', description: 'Курсорная пагинация.' })
+  @ApiQuery({ name: 'limit', required: false, example: '20' })
+  @ApiQuery({ name: 'cursor', required: false })
+  @ApiOkResponse({
+    schema: {
+      example: {
+        items: [{ id: EXAMPLE_UUID, email: EXAMPLE_EMAIL, role: 'ADMIN' }],
+        nextCursor: null,
+      },
+    },
+  })
+  @ApiStandardErrors('401', '403')
   list(
     @Query('limit') limit?: string,
     @Query('cursor') cursor?: string,
@@ -58,6 +100,23 @@ export class UsersController {
   }
 
   @Patch(':id')
+  @ApiOperation({
+    summary: 'Изменить пользователя',
+    description: 'Смена роли, блокировка, сброс пароля.',
+  })
+  @ApiParam({ name: 'id', format: 'uuid', example: EXAMPLE_UUID })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        role: { type: 'string', enum: ['ADMIN', 'OPERATOR'] },
+        disabled: { type: 'boolean' },
+        password: { type: 'string', format: 'password' },
+      },
+    },
+  })
+  @ApiOkResponse({ description: 'Обновлённый пользователь' })
+  @ApiStandardErrors('400', '401', '403', '404')
   update(
     @Param('id') id: string,
     @Body() body: unknown,

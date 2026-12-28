@@ -1,4 +1,12 @@
 import { Controller, Get, Query, Req, Res, UseGuards } from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiOkResponse,
+  ApiOperation,
+  ApiProduces,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { CursorPage } from '@cryptoarm/contracts';
 import type { Request, Response } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -8,16 +16,32 @@ import type { AccessTokenPayload } from '../auth/auth.types';
 import { auditContextFromRequest } from './audit-request-context';
 import { ClientDisconnectedError, writeResponseChunk } from './audit-response';
 import { AuditService, type AuditListItem } from './audit.service';
+import { ApiStandardErrors } from '../swagger/api-responses';
 
 type AuthedRequest = Request & { user: AccessTokenPayload };
 
 @Controller('audit-events')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@ApiTags('Audit')
+@ApiBearerAuth('bearer')
 export class AuditController {
   constructor(private readonly audit: AuditService) {}
 
   @Get()
   @RequirePermission('journal.read')
+  @ApiOperation({
+    summary: 'Журнал событий',
+    description: 'Курсорный список с фильтрами по действию, актору и датам.',
+  })
+  @ApiQuery({ name: 'limit', required: false, example: '20' })
+  @ApiQuery({ name: 'cursor', required: false })
+  @ApiQuery({ name: 'action', required: false })
+  @ApiQuery({ name: 'actor', required: false })
+  @ApiQuery({ name: 'objectType', required: false })
+  @ApiQuery({ name: 'from', required: false, description: 'ISO 8601' })
+  @ApiQuery({ name: 'to', required: false, description: 'ISO 8601' })
+  @ApiOkResponse({ description: 'Страница событий' })
+  @ApiStandardErrors('401', '403')
   list(
     @Query('limit') limit?: string,
     @Query('cursor') cursor?: string,
@@ -32,6 +56,22 @@ export class AuditController {
 
   @Get('export')
   @RequirePermission('journal.export')
+  @ApiOperation({
+    summary: 'Экспорт журнала в CSV',
+    description:
+      'Ответ `text/csv`; заголовки `X-Export-Truncated` и `X-Export-Limit` указывают обрезку по лимиту.',
+  })
+  @ApiProduces('text/csv')
+  @ApiQuery({ name: 'action', required: false })
+  @ApiQuery({ name: 'actor', required: false })
+  @ApiQuery({ name: 'objectType', required: false })
+  @ApiQuery({ name: 'from', required: false })
+  @ApiQuery({ name: 'to', required: false })
+  @ApiOkResponse({
+    description: 'Поток CSV',
+    content: { 'text/csv': { schema: { type: 'string' } } },
+  })
+  @ApiStandardErrors('401', '403')
   async exportCsv(
     @Query('action') action: string | undefined,
     @Query('actor') actor: string | undefined,

@@ -57,6 +57,7 @@ export const envSchema = z
     CRYPTOARM_SERVER_URL: optionalUrl,
     MANAGEMENT_TOKEN: z.preprocess(emptyToUndefined, z.string().min(16).optional()),
     SETTINGS_ENCRYPTION_KEY: optionalString,
+    SWAGGER_ENABLED: booleanFromEnv(true),
   })
   .superRefine((env, ctx) => {
     const hasEmail = Boolean(env.ADMIN_EMAIL);

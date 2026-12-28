@@ -31,7 +31,12 @@ export class AppConfigService {
       CRYPTOARM_SERVER_URL: this.config.get('CRYPTOARM_SERVER_URL', { infer: true }),
       MANAGEMENT_TOKEN: this.config.get('MANAGEMENT_TOKEN', { infer: true }),
       SETTINGS_ENCRYPTION_KEY: this.config.get('SETTINGS_ENCRYPTION_KEY', { infer: true }),
+      SWAGGER_ENABLED: this.config.get('SWAGGER_ENABLED', { infer: true }),
     };
+  }
+
+  get swaggerEnabled(): boolean {
+    return this.env.SWAGGER_ENABLED;
   }
 
   get port(): number {

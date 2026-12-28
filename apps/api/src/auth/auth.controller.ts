@@ -11,6 +11,16 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiQuery,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import {
   changePasswordRequestSchema,
   loginRequestSchema,
   type AuthProviders,
@@ -32,6 +42,8 @@ import {
   refreshCookieClearOptions,
   refreshCookieOptions,
 } from './refresh-cookie';
+import { ApiStandardErrors } from '../swagger/api-responses';
+import { EXAMPLE_EMAIL, EXAMPLE_PASSWORD } from '../swagger/http-examples';
 
 type AuthedRequest = Request & { user: AccessTokenPayload };
 
@@ -51,6 +63,7 @@ function parseBody<T>(schema: ZodType<T>, body: unknown): T {
 }
 
 @Controller('auth')
+@ApiTags('Auth')
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
@@ -59,11 +72,46 @@ export class AuthController {
   ) {}
 
   @Get('providers')
+  @ApiOperation({
+    summary: 'Способы входа',
+    description: 'Публичный список доступных провайдеров аутентификации для UI.',
+  })
+  @ApiOkResponse({
+    schema: { example: { local: true, oidc: false } },
+  })
   providers(): AuthProviders {
     return { local: true, oidc: this.config.oidcEnabled };
   }
 
   @Post('login')
+  @ApiOperation({
+    summary: 'Вход по email и паролю',
+    description:
+      'Устанавливает httpOnly cookie с refresh-токеном и возвращает access token (JWT) для заголовка Authorization.',
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['email', 'password'],
+      properties: {
+        email: { type: 'string', format: 'email', example: EXAMPLE_EMAIL },
+        password: { type: 'string', format: 'password', example: EXAMPLE_PASSWORD },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Успешный вход',
+    schema: {
+      example: {
+        accessToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9…',
+        tokenType: 'Bearer',
+        expiresIn: 900,
+        user: { id: '550e8400-e29b-41d4-a716-446655440000', email: EXAMPLE_EMAIL, role: 'ADMIN' },
+      },
+    },
+  })
+  @ApiStandardErrors('400', '401')
   async login(
     @Body() body: unknown,
     @Req() request: Request,
@@ -81,6 +129,12 @@ export class AuthController {
 
   @Post('refresh')
   @HttpCode(200)
+  @ApiOperation({
+    summary: 'Обновление access token',
+    description: 'Читает refresh-токен из httpOnly cookie и выдаёт новую пару токенов.',
+  })
+  @ApiOkResponse({ description: 'Новый access token (как при login)' })
+  @ApiStandardErrors('401')
   async refresh(
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
@@ -99,6 +153,11 @@ export class AuthController {
 
   @Post('logout')
   @HttpCode(204)
+  @ApiOperation({
+    summary: 'Выход',
+    description: 'Отзывает refresh-сессию и очищает cookie.',
+  })
+  @ApiNoContentResponse({ description: 'Сессия завершена' })
   async logout(
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
@@ -113,6 +172,20 @@ export class AuthController {
   @Post('password')
   @HttpCode(200)
   @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth('bearer')
+  @ApiOperation({ summary: 'Смена пароля', description: 'Только для локальных учётных записей.' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['currentPassword', 'newPassword'],
+      properties: {
+        currentPassword: { type: 'string', format: 'password', example: EXAMPLE_PASSWORD },
+        newPassword: { type: 'string', format: 'password', example: 'NewSecurePass456!' },
+      },
+    },
+  })
+  @ApiOkResponse({ schema: { example: { changed: true } } })
+  @ApiStandardErrors('400', '401')
   async changePassword(
     @Req() request: AuthedRequest,
     @Body() body: unknown,
@@ -130,6 +203,13 @@ export class AuthController {
   }
 
   @Get('oidc/start')
+  @ApiOperation({
+    summary: 'Начало входа через OIDC',
+    description:
+      'Публичный редирект на провайдера (КриптоАРМ ID). Доступен только при настроенном OIDC.',
+  })
+  @ApiResponse({ status: 302, description: 'Редирект на authorization endpoint' })
+  @ApiResponse({ status: 503, description: 'OIDC не настроен' })
   async oidcStart(@Res({ passthrough: true }) response: Response): Promise<void> {
     const begun = await this.oidc.begin();
     response.cookie(
@@ -141,6 +221,15 @@ export class AuthController {
   }
 
   @Get('oidc/callback')
+  @ApiOperation({
+    summary: 'Callback OIDC',
+    description:
+      'Публичный обработчик возврата от провайдера; устанавливает refresh cookie и возвращает JWT.',
+  })
+  @ApiQuery({ name: 'code', required: true, description: 'Authorization code от провайдера' })
+  @ApiQuery({ name: 'state', required: true, description: 'CSRF state' })
+  @ApiOkResponse({ description: 'Тело как при login' })
+  @ApiStandardErrors('400', '401')
   async oidcCallback(
     @Query('code') code: string | string[] | undefined,
     @Query('state') state: string | string[] | undefined,
@@ -160,6 +249,14 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth('bearer')
+  @ApiOperation({ summary: 'Текущий пользователь', description: 'Профиль по access token.' })
+  @ApiOkResponse({
+    schema: {
+      example: { id: '550e8400-e29b-41d4-a716-446655440000', email: EXAMPLE_EMAIL, role: 'ADMIN' },
+    },
+  })
+  @ApiStandardErrors('401')
   me(@Req() request: AuthedRequest): AuthUser {
     return this.auth.toAuthUser(request.user);
   }

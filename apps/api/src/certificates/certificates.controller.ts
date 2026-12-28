@@ -12,6 +12,15 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
+import {
   CERTIFICATE_IMPORT_CA_FORBIDDEN_CODE,
   canImportCertificateToStore,
   type CursorPage,
@@ -26,6 +35,8 @@ import { auditContextFromRequest } from '../audit/audit-request-context';
 import { assertCertificateImportDerBase64WithinLimit } from './certificate-import.validation';
 import { CertificatesService, parseStoreParam, parseThumbprintParam } from './certificates.service';
 import type { Request } from 'express';
+import { ApiStandardErrors } from '../swagger/api-responses';
+import { EXAMPLE_DER_BASE64, EXAMPLE_THUMBPRINT } from '../swagger/http-examples';
 
 type AuthedRequest = Request & { user: AccessTokenPayload };
 
@@ -37,11 +48,23 @@ const importBodySchema = z.object({
 
 @Controller('certificates')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@ApiTags('Certificates')
+@ApiBearerAuth('bearer')
 export class CertificatesController {
   constructor(private readonly certificates: CertificatesService) {}
 
   @Get()
   @RequirePermission('certificates.read')
+  @ApiOperation({
+    summary: 'Список сертификатов',
+    description: 'Курсорная выдача с фильтрами store и поиском q.',
+  })
+  @ApiQuery({ name: 'limit', required: false, example: '20' })
+  @ApiQuery({ name: 'cursor', required: false })
+  @ApiQuery({ name: 'q', required: false, description: 'Поиск по subject / thumbprint' })
+  @ApiQuery({ name: 'store', required: false, enum: ['ROOT', 'CA', 'MY'] })
+  @ApiOkResponse({ description: 'Страница сертификатов' })
+  @ApiStandardErrors('401', '403', '502')
   list(
     @Query('limit') limit?: string,
     @Query('cursor') cursor?: string,
@@ -53,6 +76,28 @@ export class CertificatesController {
 
   @Post('import')
   @RequirePermission('certificates.import')
+  @ApiOperation({
+    summary: 'Импорт сертификата',
+    description:
+      'Тело JSON: DER в base64. Оператор может импортировать в ROOT и MY; CA — только ADMIN. Запись в журнал обязательна.',
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['store', 'derBase64'],
+      properties: {
+        store: { type: 'string', enum: ['ROOT', 'CA', 'MY'], example: 'ROOT' },
+        derBase64: { type: 'string', example: EXAMPLE_DER_BASE64 },
+        password: {
+          type: 'string',
+          format: 'password',
+          description: 'Для PKCS#12 при необходимости',
+        },
+      },
+    },
+  })
+  @ApiOkResponse({ description: 'Импортированный сертификат' })
+  @ApiStandardErrors('400', '401', '403', '502')
   import(@Body() body: unknown, @Req() request: AuthedRequest): Promise<StoredCertificate> {
     try {
       const parsed = importBodySchema.parse(body);
@@ -79,6 +124,11 @@ export class CertificatesController {
 
   @Get(':store/:thumbprint')
   @RequirePermission('certificates.read')
+  @ApiOperation({ summary: 'Карточка сертификата' })
+  @ApiParam({ name: 'store', enum: ['ROOT', 'CA', 'MY'] })
+  @ApiParam({ name: 'thumbprint', example: EXAMPLE_THUMBPRINT })
+  @ApiOkResponse({ description: 'Метаданные сертификата' })
+  @ApiStandardErrors('401', '403', '404', '502')
   get(
     @Param('store') store: string,
     @Param('thumbprint') thumbprint: string,
@@ -88,6 +138,11 @@ export class CertificatesController {
 
   @Get(':store/:thumbprint/export')
   @RequirePermission('certificates.export')
+  @ApiOperation({ summary: 'Экспорт DER', description: 'Возвращает DER сертификата в base64.' })
+  @ApiParam({ name: 'store', enum: ['ROOT', 'CA', 'MY'] })
+  @ApiParam({ name: 'thumbprint', example: EXAMPLE_THUMBPRINT })
+  @ApiOkResponse({ schema: { example: { derBase64: EXAMPLE_DER_BASE64 } } })
+  @ApiStandardErrors('401', '403', '404', '502')
   export(
     @Param('store') store: string,
     @Param('thumbprint') thumbprint: string,
@@ -100,6 +155,11 @@ export class CertificatesController {
 
   @Delete(':store/:thumbprint')
   @RequirePermission('certificates.delete')
+  @ApiOperation({ summary: 'Удалить сертификат', description: 'Только ADMIN.' })
+  @ApiParam({ name: 'store', enum: ['ROOT', 'CA', 'MY'] })
+  @ApiParam({ name: 'thumbprint', example: EXAMPLE_THUMBPRINT })
+  @ApiOkResponse({ schema: { example: { ok: true } } })
+  @ApiStandardErrors('401', '403', '404', '502')
   async remove(
     @Param('store') store: string,
     @Param('thumbprint') thumbprint: string,
@@ -115,6 +175,11 @@ export class CertificatesController {
 
   @Post(':store/:thumbprint/revoke')
   @RequirePermission('certificates.revoke')
+  @ApiOperation({ summary: 'Отозвать сертификат', description: 'Только ADMIN.' })
+  @ApiParam({ name: 'store', enum: ['ROOT', 'CA', 'MY'] })
+  @ApiParam({ name: 'thumbprint', example: EXAMPLE_THUMBPRINT })
+  @ApiOkResponse({ schema: { example: { ok: true } } })
+  @ApiStandardErrors('401', '403', '404', '502')
   async revoke(
     @Param('store') store: string,
     @Param('thumbprint') thumbprint: string,
