@@ -22,6 +22,8 @@ export interface AuditListItem {
   action: string;
   objectType: string | null;
   objectId: string | null;
+  ip: string | null;
+  userAgent: string | null;
   metadata: Record<string, unknown>;
 }
 
@@ -209,6 +211,8 @@ function toListItem(row: AuditEvent): AuditListItem {
     action: row.action,
     objectType: row.objectType,
     objectId: row.objectId,
+    ip: row.ip,
+    userAgent: row.userAgent,
     metadata: { ...row.metadata },
   };
 }

@@ -6,10 +6,11 @@ interface ModalProps {
   open: boolean;
   title: string;
   onClose: () => void;
+  panelClassName?: string;
   children: ReactNode;
 }
 
-export function Modal({ open, title, onClose, children }: ModalProps) {
+export function Modal({ open, title, onClose, panelClassName, children }: ModalProps) {
   const titleId = useId();
   const { t } = useTranslation();
 
@@ -33,7 +34,7 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
   return (
     <div className="modal-overlay" role="presentation" onClick={onClose}>
       <div
-        className="modal-panel"
+        className={panelClassName ? `modal-panel ${panelClassName}` : 'modal-panel'}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

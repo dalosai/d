@@ -106,17 +106,43 @@ export class ManagementController {
               },
               kind: { type: 'string', enum: [...SERVER_EVENT_KINDS] },
               message: { type: 'string', maxLength: 8192, example: 'Document signed successfully' },
+              ip: {
+                type: 'string',
+                nullable: true,
+                maxLength: 128,
+                example: '203.0.113.44',
+                description: 'IP клиента КриптоАРМ Server (если известен)',
+              },
+              userAgent: {
+                type: 'string',
+                nullable: true,
+                maxLength: 512,
+                example: 'CryptoARM-Client/2.1 (Windows)',
+                description: 'User-Agent клиента (если известен)',
+              },
               metadata: {
                 type: 'object',
-                additionalProperties: {
-                  oneOf: [
-                    { type: 'string' },
-                    { type: 'number' },
-                    { type: 'boolean' },
-                    { type: 'null' },
-                  ],
+                description:
+                  'Структурированные поля: скаляры, массивы и вложенные объекты (глубина ≤ 5, размер ограничен на консоли).',
+                additionalProperties: true,
+                example: {
+                  method: 'POST',
+                  path: '/api/v1/sign',
+                  statusCode: 200,
+                  durationMs: 142,
+                  requestId: 'req-9f3a2b',
+                  format: 'pades',
+                  request: {
+                    format: 'pades',
+                    flags: ['detach'],
+                    fileSizeBytes: 12840,
+                  },
+                  response: {
+                    valid: true,
+                    thumbprintSha1: 'a1b2…',
+                    signersCount: 1,
+                  },
                 },
-                example: { thumbprint: 'a1b2c3…' },
               },
             },
           },

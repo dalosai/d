@@ -1,4 +1,5 @@
 import type { ServerEvent } from '@cryptoarm/contracts';
+import { SERVER_EVENT_JOURNAL_METADATA_MAX_BYTES } from './server-event-ingest.constants';
 import { mapServerEvent, ServerEventIngestService } from './server-event-ingest.service';
 
 describe('ServerEventIngestService', () => {
@@ -9,6 +10,50 @@ describe('ServerEventIngestService', () => {
     message: 'Document signed',
     metadata: { thumbprint: 'abc' },
   };
+
+  it('maps top-level ip and userAgent and falls back to metadata strings', () => {
+    expect(
+      mapServerEvent({
+        ...sample,
+        ip: '203.0.113.9',
+        userAgent: 'Client/1.0',
+      }),
+    ).toMatchObject({
+      ip: '203.0.113.9',
+      userAgent: 'Client/1.0',
+    });
+    expect(
+      mapServerEvent({
+        ...sample,
+        metadata: { thumbprint: 'abc', ip: '198.51.100.2', userAgent: 'Legacy/1' },
+      }),
+    ).toMatchObject({
+      ip: '198.51.100.2',
+      userAgent: 'Legacy/1',
+    });
+    expect(
+      mapServerEvent({
+        ...sample,
+        ip: '203.0.113.9',
+        metadata: { ip: '198.51.100.2' },
+      }),
+    ).toMatchObject({
+      ip: '203.0.113.9',
+    });
+  });
+
+  it('preserves structured metadata objects', () => {
+    const mapped = mapServerEvent({
+      ...sample,
+      metadata: {
+        method: 'POST',
+        request: { format: 'pades', flags: ['detach'] },
+        response: { valid: true },
+      },
+    });
+    expect(mapped.metadata.request).toEqual({ format: 'pades', flags: ['detach'] });
+    expect(mapped.metadata.response).toEqual({ valid: true });
+  });
 
   it('does not let server metadata override fixed journal fields', () => {
     const overridden = mapServerEvent({
@@ -37,6 +82,8 @@ describe('ServerEventIngestService', () => {
       actorEmail: null,
       objectType: 'server.event',
       objectId: 'evt-001',
+      ip: null,
+      userAgent: null,
       metadata: {
         source: 'server',
         kind: 'sign',
@@ -80,7 +127,7 @@ describe('ServerEventIngestService', () => {
     const service = new ServerEventIngestService(audit as never, sequelize as never);
     const huge = {
       ...sample,
-      metadata: { blob: 'x'.repeat(20_000) },
+      metadata: { blob: 'x'.repeat(SERVER_EVENT_JOURNAL_METADATA_MAX_BYTES) },
     };
     await expect(service.ingest([huge])).rejects.toThrow('Bad Request');
     expect(sequelize.transaction).not.toHaveBeenCalled();

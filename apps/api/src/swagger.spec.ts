@@ -101,6 +101,15 @@ describe('Swagger', () => {
     for (const path of EXPECTED_PATHS) {
       expect(document.paths).toHaveProperty(path);
     }
+
+    const eventsPost = document.paths?.['/api/management/events']?.post;
+    const eventSchema = eventsPost?.requestBody?.content?.['application/json']?.schema?.properties
+      ?.events?.items as { properties?: Record<string, unknown> } | undefined;
+    expect(eventSchema?.properties).toMatchObject({
+      ip: expect.objectContaining({ type: 'string' }),
+      userAgent: expect.objectContaining({ type: 'string' }),
+      metadata: expect.objectContaining({ type: 'object' }),
+    });
   });
 
   it('serves UI and JSON when enabled', async () => {

@@ -56,15 +56,63 @@ export const SERVER_EVENT_KINDS = [
 ] as const;
 export type ServerEventKind = (typeof SERVER_EVENT_KINDS)[number];
 
-const serverEventMetadataSchema = z.record(
-  z.union([z.string(), z.number(), z.boolean(), z.null()]),
+/** Max nesting depth for one metadata value (root object depth = 1). */
+export const SERVER_EVENT_METADATA_MAX_DEPTH = 5;
+
+/** Max keys per object or elements per array in event metadata. */
+export const SERVER_EVENT_METADATA_MAX_COLLECTION_ENTRIES = 100;
+
+const serverEventMetadataScalarSchema = z.union([
+  z.string(),
+  z.number().finite(),
+  z.boolean(),
+  z.null(),
+]);
+
+type ServerEventMetadataJson =
+  | string
+  | number
+  | boolean
+  | null
+  | ServerEventMetadataJson[]
+  | { [key: string]: ServerEventMetadataJson };
+
+function serverEventMetadataJsonSchema(remainingDepth: number): z.ZodType<ServerEventMetadataJson> {
+  if (remainingDepth <= 1) {
+    return serverEventMetadataScalarSchema;
+  }
+  const nested = z.lazy(() => serverEventMetadataJsonSchema(remainingDepth - 1));
+  return z.union([
+    serverEventMetadataScalarSchema,
+    z.array(nested).max(SERVER_EVENT_METADATA_MAX_COLLECTION_ENTRIES),
+    z
+      .record(nested)
+      .refine(
+        (record) => Object.keys(record).length <= SERVER_EVENT_METADATA_MAX_COLLECTION_ENTRIES,
+        { message: 'Too many metadata object keys' },
+      ),
+  ]);
+}
+
+const serverEventMetadataValueSchema = serverEventMetadataJsonSchema(
+  SERVER_EVENT_METADATA_MAX_DEPTH,
 );
+
+const serverEventMetadataSchema = z
+  .record(serverEventMetadataValueSchema)
+  .refine((record) => Object.keys(record).length <= SERVER_EVENT_METADATA_MAX_COLLECTION_ENTRIES, {
+    message: 'Too many metadata keys',
+  });
 
 export const serverEventSchema = z.object({
   id: z.string().min(1).max(256),
   occurredAt: z.string().datetime({ offset: true }),
   kind: z.enum(SERVER_EVENT_KINDS),
   message: z.string().min(1).max(8192),
+  /** Client IP of the caller to КриптоАРМ Server (when known). */
+  ip: z.string().max(128).nullable().optional(),
+  /** Client User-Agent of the caller to КриптоАРМ Server (when known). */
+  userAgent: z.string().max(512).nullable().optional(),
   metadata: serverEventMetadataSchema.optional(),
 });
 
