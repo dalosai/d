@@ -1,7 +1,8 @@
 import type { StoredCertificate } from '@cryptoarm/contracts';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { fetchCursorPage } from '../api/client';
+import { ApiError, fetchCursorPage } from '../api/client';
+import { certificatesApi } from '../api/certificatesApi';
 import { useAuth } from '../auth/AuthProvider';
 import { CertificateCard } from '../components/CertificateCard';
 import {
@@ -12,6 +13,7 @@ import {
 } from '../components/CertificateListFilters';
 import { CertificateImportForm } from '../components/CertificateImportForm';
 import { InfiniteList } from '../components/InfiniteList';
+import { Icon } from '../components/Icon';
 import { PageTitle } from '../components/PageTitle';
 
 export function CertificatesPage() {
@@ -24,6 +26,8 @@ export function CertificatesPage() {
   const [committedFilters, setCommittedFilters] = useState<CertificateListFilters>(
     emptyCertificateListFilters,
   );
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   const fetchPage = useCallback(
     (args: { cursor: string | null; limit: number; q: string; signal: AbortSignal }) =>
@@ -42,6 +46,23 @@ export function CertificatesPage() {
     setListKey((value) => value + 1);
   }, []);
 
+  const syncFromServer = async () => {
+    setSyncBusy(true);
+    setSyncError(null);
+    try {
+      await certificatesApi.sync({ token });
+      refreshList();
+    } catch (caught) {
+      if (caught instanceof ApiError) {
+        setSyncError(caught.message || t('certificates.syncFailed'));
+      } else {
+        setSyncError(t('certificates.syncFailed'));
+      }
+    } finally {
+      setSyncBusy(false);
+    }
+  };
+
   if (!user) {
     return <p role="status">{t('list.loading')}</p>;
   }
@@ -53,7 +74,23 @@ export function CertificatesPage() {
           <PageTitle icon="workspace_premium">{t('certificates.title')}</PageTitle>
           <p className="muted">{t('certificates.lead')}</p>
         </div>
+        <div className="page-header-actions">
+          <button
+            type="button"
+            className="tonal"
+            onClick={() => void syncFromServer()}
+            disabled={syncBusy}
+          >
+            <Icon name="refresh" size={20} aria-hidden />
+            {syncBusy ? t('certificates.syncing') : t('certificates.refresh')}
+          </button>
+        </div>
       </header>
+      {syncError ? (
+        <p className="alert" role="alert">
+          {syncError}
+        </p>
+      ) : null}
       <CertificateImportForm role={user.role} token={token} onImported={refreshList} />
       <InfiniteList
         key={listKey}

@@ -15,6 +15,7 @@ export const API_CLIENT_PATHS = [
   'GET /api/settings/:key/secret',
   'GET /api/settings/:key/history',
   'GET /api/certificates',
+  'POST /api/certificates/sync',
   'POST /api/certificates/import',
   'GET /api/certificates/:store/:thumbprint',
   'GET /api/certificates/:store/:thumbprint/export',

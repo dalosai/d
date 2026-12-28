@@ -25,6 +25,13 @@ export const certificatesApi = {
       signal,
     }),
 
+  sync: ({ token, signal }: CertCall = {}) =>
+    apiSend<{ synced: number; removed: number }>('/api/certificates/sync', {
+      method: 'POST',
+      token,
+      signal,
+    }),
+
   export: (store: CertStore, thumbprintSha1: string, { token, signal }: CertCall = {}) =>
     apiSend<{ derBase64: string }>(`${certPath(store, thumbprintSha1)}/export`, { token, signal }),
 
