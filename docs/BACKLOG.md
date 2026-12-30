@@ -2,7 +2,7 @@
 
 Один блок `## [ID]` — одна задача для одного агента. `Depends on: —` значит, что хватает скелета на `main`.
 
-Роль `server-integration` не коммитит в этот репозиторий: результат — план патча под GitLab `trusted/cryptoarm/server` v1.5.1. Код консоли ходит в mock контракта `ServerManagement` / `AdminManagement`.
+Роль `server-integration` не коммитит в этот репозиторий: результат — план патча под GitLab `trusted/cryptoarm/server` (актуальная ветка/релиз сервера, без фиксации версии в этом репо). Код консоли ходит в mock контракта `ServerManagement` / `AdminManagement`.
 
 Уже в скелете и повторно не делается: каталог `SERVER_SETTINGS`, матрица прав `ROLE_PERMISSIONS`, пустые списки, вход локального администратора, `docker-compose.yml` и `docker-compose.server.yml`.
 
@@ -390,7 +390,7 @@ Role: server-integration
 Depends on: —
 
 Description:
-Документ `docs/patches/si-01-management.md`: какие файлы сервера v1.5.1 менять. Включение через `MANAGEMENT_URL` и `MANAGEMENT_TOKEN`. При старте pull с консоли, дальше long-poll. Окружение — запас, если консоль недоступна. Сеть в общем compose уже задана: консоль — `http://api:3000`, сервер — `http://cryptoarm.server:3037`.
+Документ `docs/patches/si-01-management.md`: какие файлы сервера менять. Включение через `MANAGEMENT_URL` и `MANAGEMENT_TOKEN`. При старте pull с консоли, дальше long-poll. Окружение — запас, если консоль недоступна. Сеть в общем compose уже задана: консоль — `http://api:3000`, сервер — `http://cryptoarm.server:3037`.
 
 Acceptance criteria:
 

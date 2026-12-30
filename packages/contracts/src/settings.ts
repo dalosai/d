@@ -1,5 +1,5 @@
 /**
- * Settings of КриптоАРМ Server 1.5.1 (git.digtlab.ru/trusted/cryptoarm/server).
+ * Settings of КриптоАРМ Server (git.digtlab.ru/trusted/cryptoarm/server).
  * Keys come from .env.example plus values the process actually reads
  * (src/config.ts and direct process.env in report, pades, cms, xml-gost, constants).
  * `apply` is the target once config.ts is a ConfigService. Today every key is
@@ -50,7 +50,7 @@ export interface SettingDefinition {
   secret: boolean;
   /** How the server can pick the value up after the management module exists. */
   apply: SettingApply;
-  /** Where v1.5.1 reads the key. example-only means the sample env documents it and the code does not. */
+  /** Where the server process reads the key. example-only means the sample env documents it and the code does not. */
   origin: SettingOrigin;
   inExample: boolean;
   defaultValue?: string;

@@ -3,13 +3,13 @@
 #
 #   docker compose -f docker-compose.yml -f docker-compose.server.yml up -d --build
 #
-# The server image is built in the КриптоАРМ Server repo (v1.5.1), not here:
+# The server image is built or pulled from the КриптоАРМ Server repo, not here:
 #
 #   cd /path/to/cryptoarm/server
 #   docker compose build cryptoarm.server
 #
 # This override does not build that image. It expects a local tag
-# (CRYPTOARM_SERVER_IMAGE, default `cryptoarm.server`). The process today
+# (CRYPTOARM_SERVER_IMAGE, default `cryptoarm.server:latest`). The process today
 # ignores MANAGEMENT_URL and MANAGEMENT_TOKEN; they are the contract for the
 # future management module. Licenses still come from the server env file,
 # because the container CMD applies them before Node starts.
@@ -24,7 +24,7 @@ services:
       MANAGEMENT_TOKEN: ${MANAGEMENT_TOKEN:-dev-management-token}
 
   cryptoarm.server:
-    image: ${CRYPTOARM_SERVER_IMAGE:-cryptoarm.server}
+    image: ${CRYPTOARM_SERVER_IMAGE:-cryptoarm.server:latest}
     pull_policy: never
     restart: unless-stopped
     mem_limit: 2g
