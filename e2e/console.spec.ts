@@ -15,7 +15,7 @@ test('signs in and walks certificates, settings and the journal', async ({ page 
   await page.getByLabel('Пароль').fill('ChangeMe123!');
   await page.getByRole('button', { name: 'Войти', exact: true }).click();
 
-  await expect(page.getByRole('heading', { name: 'Дашборд' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Обзор' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Сертификаты' }).click();
   await expect(page.getByRole('heading', { name: 'Сертификаты' })).toBeVisible();
@@ -54,7 +54,7 @@ test('login and the menu stay usable at 390px', async ({ page }) => {
   await signIn.click();
 
   const nav = page.getByRole('navigation', { name: 'Разделы' });
-  for (const name of ['Дашборд', 'Сертификаты', 'Настройки', 'Журнал', 'Пользователи']) {
+  for (const name of ['Обзор', 'Сертификаты', 'Настройки', 'Журнал', 'Пользователи']) {
     const link = nav.getByRole('link', { name });
     await expect(link).toBeVisible();
     const box = await link.boundingBox();
@@ -63,7 +63,7 @@ test('login and the menu stay usable at 390px', async ({ page }) => {
     expect(box!.x + box!.width).toBeLessThanOrEqual(391);
     expect(box!.y + box!.height).toBeLessThanOrEqual(844);
   }
-  await expect(page.getByRole('heading', { name: 'Дашборд' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Обзор' })).toBeVisible();
   await expectNoHorizontalOverflow(page, 390);
 
   await nav.getByRole('link', { name: 'Сертификаты' }).click();
