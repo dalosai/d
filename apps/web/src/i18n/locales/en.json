@@ -5,6 +5,7 @@
   },
   "nav": {
     "label": "Sections",
+    "dashboard": "Dashboard",
     "certificates": "Certificates",
     "settings": "Settings",
     "journal": "Journal",
@@ -42,6 +43,37 @@
     "oidcOff": "Provider is not configured",
     "oidcFailed": "Could not sign in with CryptoARM ID",
     "oidcCompleting": "Finishing CryptoARM ID sign-in…"
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "lead": "Certificates, audit journal, and CryptoARM Server link at a glance.",
+    "refresh": "Refresh",
+    "loadFailed": "Could not load dashboard statistics",
+    "empty": "Nothing to show yet",
+    "noEvents": "No journal events yet",
+    "recentEvents": "Recent events",
+    "viewJournal": "Open journal",
+    "server": {
+      "unconfigured": "Not linked",
+      "reachable": "Online",
+      "unreachable": "Unreachable"
+    },
+    "metrics": {
+      "certificatesTotal": "Certificates",
+      "certificatesByStore": "ROOT {{root}} · CA {{ca}} · MY {{my}}",
+      "expiring30": "Expiring in 30 days",
+      "expired": "Expired",
+      "revoked": "Revoked",
+      "journal24h": "Journal (24 h)",
+      "journal7d": "Journal (7 d)",
+      "settingsRevision": "Settings revision",
+      "serverStatus": "CryptoARM Server",
+      "serverRevision": "Applied revision: {{revision}}",
+      "usersActive": "Active users",
+      "usersTotal": "Total: {{total}}",
+      "usersAdmins": "Administrators",
+      "usersOperators": "Operators: {{count}}"
+    }
   },
   "certificates": {
     "title": "Certificates",

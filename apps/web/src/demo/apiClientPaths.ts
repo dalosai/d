@@ -21,6 +21,7 @@ export const API_CLIENT_PATHS = [
   'GET /api/certificates/:store/:thumbprint/export',
   'DELETE /api/certificates/:store/:thumbprint',
   'POST /api/certificates/:store/:thumbprint/revoke',
+  'GET /api/stats',
   'GET /api/audit-events',
   'GET /api/audit-events/export',
   'GET /api/users',

@@ -96,6 +96,8 @@ export const demoHandlers: HttpHandler[] = [
     }),
   ),
 
+  http.get('*/api/stats', ({ request }) => runHandler(() => demoStore.stats(readAuth(request)))),
+
   http.get('*/api/settings', ({ request }) =>
     runHandler(() => {
       demoStore.requirePermission(readAuth(request), 'settings.read');
@@ -275,6 +277,7 @@ export const demoHandlerPatterns = [
   'POST /api/auth/logout',
   'GET /api/auth/me',
   'POST /api/auth/password',
+  'GET /api/stats',
   'GET /api/settings',
   'PATCH /api/settings',
   'GET /api/settings/:key/secret',

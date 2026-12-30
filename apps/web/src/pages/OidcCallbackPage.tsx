@@ -22,7 +22,7 @@ export function OidcCallbackPage() {
       .oidcCallback(code, state, controller.signal)
       .then(async (session) => {
         await completeOidc(session.accessToken);
-        navigate('/certificates', { replace: true });
+        navigate('/dashboard', { replace: true });
       })
       .catch(() => {
         navigate('/login?error=oidc', { replace: true });
