@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { SequelizeModule } from '@nestjs/sequelize';
+import { AuthModule } from '../auth/auth.module';
 import { AuditEvent } from '../database/models/audit-event.model';
 import { CertificateMetadata } from '../database/models/certificate-metadata.model';
 import { User } from '../database/models/user.model';
@@ -10,6 +11,7 @@ import { StatsService } from './stats.service';
 
 @Module({
   imports: [
+    AuthModule,
     SequelizeModule.forFeature([CertificateMetadata, AuditEvent, User]),
     SettingsModule,
     ServerManagementModule,
