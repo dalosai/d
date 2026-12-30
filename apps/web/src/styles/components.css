@@ -112,8 +112,8 @@ button.btn-text:hover:not(:disabled) {
 
 button.active,
 .icon-btn.active {
-  border-color: var(--accent);
-  background: var(--accent-muted);
+  border-color: var(--line-strong);
+  background: var(--bg-subtle);
 }
 
 .icon-btn {
@@ -330,13 +330,9 @@ button.active,
   width: 2.25rem;
   height: 2.25rem;
   border-radius: var(--radius-sm);
-  background: var(--accent-muted);
-  color: var(--accent);
+  background: var(--chip);
+  color: var(--ink);
   flex-shrink: 0;
-}
-
-:root[data-theme='dark'] .page-title-icon {
-  color: var(--accent);
 }
 
 .section-card {
@@ -475,8 +471,8 @@ button.primary.login-submit {
 }
 
 .status-banner--info {
-  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
-  background: var(--accent-muted);
+  border-color: var(--line-strong);
+  background: var(--bg-subtle);
 }
 
 /* Badges */
@@ -606,7 +602,7 @@ button.primary.login-submit {
   background:
     radial-gradient(
       ellipse at top,
-      color-mix(in srgb, var(--accent) 8%, transparent),
+      color-mix(in srgb, var(--ink) 4%, transparent),
       transparent 55%
     ),
     var(--bg);
@@ -1271,13 +1267,13 @@ button.primary.login-submit {
 }
 
 .file-picker:hover {
-  border-color: var(--accent);
-  background: var(--accent-muted);
+  border-color: var(--line-strong);
+  background: var(--chip);
 }
 
 .file-picker--drag-over {
   border-color: var(--accent);
-  background: var(--accent-muted);
+  background: var(--bg-subtle);
 }
 
 .file-picker--disabled {

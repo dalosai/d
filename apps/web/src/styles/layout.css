@@ -112,8 +112,8 @@
 
 .nav a.active {
   background: var(--btn-tonal-bg);
-  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
-  color: var(--btn-tonal-ink);
+  border-color: var(--line-strong);
+  color: var(--ink);
   font-weight: 600;
 }
 
