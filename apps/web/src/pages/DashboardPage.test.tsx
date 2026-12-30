@@ -62,9 +62,7 @@ describe('DashboardPage', () => {
 
   it('renders metric cards and recent events', async () => {
     renderPage();
-    await waitFor(() =>
-      expect(screen.getByRole('heading', { name: 'Дашборд' })).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Обзор' })).toBeInTheDocument());
     expect(screen.getByText('ROOT 1 · CA 0 · MY 2')).toBeInTheDocument();
     expect(screen.getByText('auth.login')).toBeInTheDocument();
     expect(statsApi.get).toHaveBeenCalled();

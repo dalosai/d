@@ -19,7 +19,7 @@ describe('server settings catalog', () => {
     }
   });
 
-  it('covers the v1.5.1 env example and how each value is applied', () => {
+  it('covers the server env example and how each value is applied', () => {
     expect(getSetting('TRUSTED_LICENSE')).toMatchObject({
       secret: true,
       apply: 'entrypoint',

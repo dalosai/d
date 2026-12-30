@@ -4,20 +4,25 @@ import type { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 const SWAGGER_DESCRIPTION = [
-  'REST API панели управления одной установкой КриптоАРМ Server.',
+  'REST API веб-консоли (control plane) для одной установки КриптоАРМ Server.',
   '',
-  'Консоль закрывает три области: настройки сервера, сертификаты и журнал аудита. ' +
-    'Данные хранятся в PostgreSQL; изменения настроек и операции с сертификатами фиксируются в журнале.',
+  'PostgreSQL хранит пользователей консоли, значения настроек сервера (секреты шифруются в покое), ' +
+    'метаданные сертификатов и неизменяемый журнал аудита с цепочкой хешей. ' +
+    'Сводка для экрана обзора — `GET /api/stats`.',
+  '',
+  'Настройки: каталог, чтение с маской, запись, история; для КриптоАРМ Server — long-poll ' +
+    '`GET /api/management/config?since=` и приём событий `POST /api/management/events`.',
+  'Сертификаты: список, карточка, синхронизация с сервером, импорт, экспорт, удаление, отзыв ' +
+    '(через `ServerManagement`, если заданы `CRYPTOARM_SERVER_URL` и `MANAGEMENT_TOKEN`).',
   '',
   '**Два контура авторизации:**',
   '',
-  '1. **Пользовательский JWT (схема `bearer`)** — вход по email/паролю или OIDC, refresh-cookie. ' +
-    'Используется веб-интерфейсом для `/api/auth/*`, `/api/users/*`, `/api/settings/*`, ' +
-    '`/api/certificates/*`, `/api/audit-events/*`.',
-  '2. **`MANAGEMENT_TOKEN` (схема `management-token`)** — статический Bearer-токен для интеграции ' +
-    'КриптоАРМ Server с консолью: `/api/management/config`, `/api/management/events`.',
+  '1. **Пользовательский JWT (схема `bearer`)** — email/пароль или КриптоАРМ ID (OIDC), refresh-cookie. ' +
+    'Роли `ADMIN` и `OPERATOR`; проверки по правам из `@cryptoarm/contracts`.',
+  '2. **`MANAGEMENT_TOKEN` (схема `management-token`)** — общий Bearer для процесса КриптоАРМ Server.',
   '',
-  'Публичные маршруты: `GET /health`, `POST /api/auth/login`, `GET /api/auth/providers`, OIDC start/callback.',
+  'Документация UI: `/api/docs`. Публично: `GET /health`, `POST /api/auth/login`, ' +
+    '`GET /api/auth/providers`, OIDC start/callback.',
 ].join('\n');
 
 const SWAGGER_CUSTOM_CSS = `
@@ -69,6 +74,7 @@ export function buildSwaggerDocument(app: INestApplication) {
     )
     .addTag('Health', 'Состояние API и базы данных')
     .addTag('Auth', 'Вход, сессия и OIDC')
+    .addTag('Overview', 'Сводка для экрана «Обзор»')
     .addTag('Users', 'Учётные записи консоли (только ADMIN)')
     .addTag('Settings', 'Каталог и значения настроек сервера')
     .addTag('Certificates', 'Сертификаты в хранилищах КриптоАРМ Server')

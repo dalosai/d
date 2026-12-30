@@ -8,7 +8,7 @@ const operator = {
 test.describe('operator permissions', () => {
   test('reads settings without write actions and cannot open users', async ({ page, loginAs }) => {
     await loginAs(operator.email, operator.password);
-    await expect(page.getByRole('heading', { name: 'Дашборд' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Обзор' })).toBeVisible();
 
     const nav = page.getByRole('navigation', { name: 'Разделы' });
     await expect(nav.getByRole('link', { name: 'Настройки' })).toBeVisible();

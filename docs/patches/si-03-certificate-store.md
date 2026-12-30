@@ -1,6 +1,6 @@
 # SI-03: операции хранилища сертификатов
 
-План правки для **КриптоАРМ Server v1.5.1** (`git.digtlab.ru/trusted/cryptoarm/server`, тег `v1.5.1`). Патч **не применяется** из репозитория консоли `dalosai/d`; его переносят вручную в GitLab сервера и собирают образ там же.
+План правки для **КриптоАРМ Server** (`git.digtlab.ru/trusted/cryptoarm/server`, актуальный релиз или `main`). Патч **не применяется** из репозитория консоли `dalosai/d`; его переносят вручную в GitLab сервера и собирают образ там же.
 
 **Зависимость:** [SI-01](si-01-management.md) (модуль `src/management/`, включение через `MANAGEMENT_URL` + `MANAGEMENT_TOKEN`). Путь к `certmgr` и связанные PFX-настройки после [SI-02](si-02-config-service.md) читаются через `ConfigService` (`CRYPTOPRO_CERTMGR_PATH`, `CRYPTOPRO_PFX_INSTALL_CHAIN` и т.д.).
 
@@ -81,7 +81,7 @@ Query (все опциональны, кроме того что `limit` кон�
 
 ## Логические хранилища и CSP
 
-Данные лежат в томе CSP `/var/opt/cprocsp` (в compose консоли — `./cert_storage` → `/var/opt/cprocsp`). Entrypoint образа сервера v1.5.1 (как в `docs/PLAN.md`):
+Данные лежат в томе CSP `/var/opt/cprocsp` (в compose консоли — `./cert_storage` → `/var/opt/cprocsp`). Entrypoint образа сервера (как в `docs/PLAN.md`):
 
 | Источник при старте контейнера | CSP / certmgr                          |
 | ------------------------------ | -------------------------------------- |
@@ -100,7 +100,7 @@ Query (все опциональны, кроме того что `limit` кон�
 
 Удаление консоль ограничивает правом `certificates.delete` (только admin); сервер при `DELETE` снова проверяет только `Bearer` модуля.
 
-## Реализация на стороне сервера (файлы v1.5.1)
+## Реализация на стороне сервера
 
 Добавить в каталог `src/management/` (рядом с клиентом консоли из SI-01):
 

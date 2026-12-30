@@ -100,12 +100,12 @@ describe('app shell', () => {
 
     const nav = screen.getByRole('navigation', { name: 'Разделы' });
     expect(nav).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Дашборд' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Обзор' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Сертификаты' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Настройки' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Журнал' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Пользователи' })).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Дашборд' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Обзор' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Сертификаты' }));
     expect(await screen.findByText('Сертификатов пока нет')).toBeInTheDocument();
@@ -123,7 +123,7 @@ describe('app shell', () => {
     await user.click(screen.getByRole('link', { name: 'Профиль' }));
     await user.selectOptions(screen.getByLabelText('Язык'), 'en');
     expect(document.documentElement.lang).toBe('en');
-    expect(screen.getByRole('link', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Overview' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Certificates' })).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Sections' })).toBeInTheDocument();
     expect(localStorage.getItem('lang')).toBe('en');

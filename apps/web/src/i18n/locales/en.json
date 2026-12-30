@@ -5,7 +5,7 @@
   },
   "nav": {
     "label": "Sections",
-    "dashboard": "Dashboard",
+    "dashboard": "Overview",
     "certificates": "Certificates",
     "settings": "Settings",
     "journal": "Journal",
@@ -45,10 +45,10 @@
     "oidcCompleting": "Finishing CryptoARM ID sign-in…"
   },
   "dashboard": {
-    "title": "Dashboard",
+    "title": "Overview",
     "lead": "Certificates, audit journal, and CryptoARM Server link at a glance.",
     "refresh": "Refresh",
-    "loadFailed": "Could not load dashboard statistics",
+    "loadFailed": "Could not load overview statistics",
     "empty": "Nothing to show yet",
     "noEvents": "No journal events yet",
     "recentEvents": "Recent events",

@@ -13,7 +13,7 @@ type AuthedRequest = Request & { user: AccessTokenPayload };
 
 @Controller('stats')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
-@ApiTags('Dashboard')
+@ApiTags('Overview')
 @ApiBearerAuth('bearer')
 export class StatsController {
   constructor(private readonly stats: StatsService) {}
@@ -21,7 +21,7 @@ export class StatsController {
   @Get()
   @RequirePermission('certificates.read')
   @ApiOperation({
-    summary: 'Сводка для дашборда',
+    summary: 'Сводка для обзора',
     description:
       'Агрегированные метрики консоли. Поля зависят от прав: сертификаты и журнал — ADMIN и OPERATOR; пользователи — только ADMIN.',
   })
