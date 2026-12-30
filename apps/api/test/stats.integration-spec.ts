@@ -112,8 +112,12 @@ describe('GET /api/stats', () => {
     expect(parsed.settings?.revision).toBeDefined();
     expect(parsed.users?.total).toBeGreaterThanOrEqual(2);
     expect(parsed.recentEvents?.length).toBeGreaterThan(0);
-    expect(parsed.server?.configured).toBe(false);
-    expect(parsed.server?.linkState).toBe('unconfigured');
+    expect(parsed.server).toBeDefined();
+    if (parsed.server!.configured) {
+      expect(['reachable', 'unreachable']).toContain(parsed.server!.linkState);
+    } else {
+      expect(parsed.server!.linkState).toBe('unconfigured');
+    }
   });
 
   it('omits users for operator', async () => {

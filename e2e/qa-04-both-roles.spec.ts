@@ -77,6 +77,7 @@ for (const viewport of viewports) {
         await expect(page.getByRole('heading', { name: 'Дашборд' })).toBeVisible();
         await expect(nav.getByRole('link', { name: 'Пользователи' })).toHaveCount(0);
 
+        await nav.getByRole('link', { name: 'Сертификаты' }).click();
         await expect(page.getByRole('heading', { name: 'Импорт сертификата' })).toBeVisible();
         await page.locator('input[type="file"][name="certFile"]').setInputFiles(certFixture);
         await page.getByRole('button', { name: 'Импортировать', exact: true }).click();
