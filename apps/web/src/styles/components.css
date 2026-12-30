@@ -813,8 +813,17 @@ button.primary.login-submit {
 .setting-form {
   display: grid;
   gap: var(--space-2);
-  max-width: 36rem;
+  width: 100%;
+  max-width: 100%;
   margin-top: var(--space-2);
+  box-sizing: border-box;
+}
+
+.setting-form input:not([type='checkbox']):not([type='radio']),
+.setting-form select,
+.setting-form textarea {
+  width: 100%;
+  max-width: 100%;
 }
 
 .setting-form .form-actions {
