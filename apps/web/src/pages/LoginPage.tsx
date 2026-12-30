@@ -24,7 +24,7 @@ export function LoginPage() {
 
   useEffect(() => {
     if (ready && token) {
-      navigate('/certificates', { replace: true });
+      navigate('/dashboard', { replace: true });
     }
   }, [ready, token, navigate]);
 
@@ -51,7 +51,7 @@ export function LoginPage() {
     setError(null);
     try {
       await login(email, password);
-      navigate('/certificates');
+      navigate('/dashboard');
     } catch (caught) {
       setError(
         caught instanceof ApiError && caught.status === 401 ? t('login.invalid') : t('list.error'),

@@ -26,6 +26,7 @@ export function AppShell() {
   const showFooterControls = !narrowShell || drawerOpen;
 
   const navItems: NavItem[] = [
+    { to: '/dashboard', labelKey: 'nav.dashboard', icon: 'space_dashboard' },
     { to: '/certificates', labelKey: 'nav.certificates', icon: 'workspace_premium' },
     { to: '/settings', labelKey: 'nav.settings', icon: 'settings' },
     { to: '/journal', labelKey: 'nav.journal', icon: 'history' },

@@ -56,6 +56,25 @@ describe('app shell', () => {
       'fetch',
       vi.fn(async (input: RequestInfo) => {
         const url = String(input);
+        if (url.includes('/api/stats')) {
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            json: async () => ({
+              generatedAt: new Date().toISOString(),
+              certificates: {
+                total: 0,
+                byStore: { ROOT: 0, CA: 0, MY: 0 },
+                expiringWithin30Days: 0,
+                expired: 0,
+                revoked: 0,
+              },
+              journal: { last24Hours: 0, last7Days: 0 },
+              recentEvents: [],
+            }),
+          };
+        }
         if (url.includes('/api/settings') && !url.includes('/history')) {
           return {
             ok: true,
@@ -77,14 +96,18 @@ describe('app shell', () => {
 
   it('navigates certificates, settings, journal and users, and switches language and theme', async () => {
     const user = userEvent.setup();
-    renderApp('/certificates');
+    renderApp('/dashboard');
 
     const nav = screen.getByRole('navigation', { name: 'Разделы' });
     expect(nav).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Дашборд' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Сертификаты' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Настройки' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Журнал' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Пользователи' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Дашборд' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: 'Сертификаты' }));
     expect(await screen.findByText('Сертификатов пока нет')).toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Настройки' }));
@@ -100,6 +123,7 @@ describe('app shell', () => {
     await user.click(screen.getByRole('link', { name: 'Профиль' }));
     await user.selectOptions(screen.getByLabelText('Язык'), 'en');
     expect(document.documentElement.lang).toBe('en');
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Certificates' })).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Sections' })).toBeInTheDocument();
     expect(localStorage.getItem('lang')).toBe('en');
@@ -115,7 +139,7 @@ describe('app shell', () => {
 
   it('hides users from an operator and refuses a direct visit', async () => {
     auth.role = 'OPERATOR';
-    const { unmount } = renderApp('/certificates');
+    const { unmount } = renderApp('/dashboard');
     expect(screen.queryByRole('link', { name: 'Пользователи' })).not.toBeInTheDocument();
     expect(screen.getByText('Оператор')).toBeInTheDocument();
     unmount();

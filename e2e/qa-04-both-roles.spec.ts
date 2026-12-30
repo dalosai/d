@@ -56,7 +56,7 @@ for (const viewport of viewports) {
 
       try {
         await loginAs(admin.email, admin.password);
-        await expect(page.getByRole('heading', { name: 'Сертификаты' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Дашборд' })).toBeVisible();
 
         const nav = page.getByRole('navigation', { name: 'Разделы' });
         await nav.getByRole('link', { name: 'Настройки' }).click();
@@ -74,9 +74,10 @@ for (const viewport of viewports) {
         await expect(page.getByRole('heading', { name: 'Вход' })).toBeVisible();
 
         await loginAs(operator.email, operator.password);
-        await expect(page.getByRole('heading', { name: 'Сертификаты' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Дашборд' })).toBeVisible();
         await expect(nav.getByRole('link', { name: 'Пользователи' })).toHaveCount(0);
 
+        await nav.getByRole('link', { name: 'Сертификаты' }).click();
         await expect(page.getByRole('heading', { name: 'Импорт сертификата' })).toBeVisible();
         await page.locator('input[type="file"][name="certFile"]').setInputFiles(certFixture);
         await page.getByRole('button', { name: 'Импортировать', exact: true }).click();

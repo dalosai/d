@@ -5,6 +5,8 @@ import {
   canImportCertificateToStore,
   certificateImportPayloadTooLarge,
   clampPageLimit,
+  emptyCertStoreCounts,
+  emptyRoleCounts,
   hasPermission,
   maskSecret,
   SERVER_SETTINGS,
@@ -13,6 +15,7 @@ import {
   type CertStore,
   type ConsoleUser,
   type CursorPage,
+  type DashboardStats,
   type Permission,
   type Role,
   type StoredCertificate,
@@ -666,6 +669,85 @@ export class DemoStore {
     this.users.push(created);
     this.userPasswords.set(email, body.password);
     return created;
+  }
+
+  stats(authorization: string | null): DashboardStats {
+    const user = this.requirePermission(authorization, 'certificates.read');
+    const generatedAt = new Date().toISOString();
+    const payload: DashboardStats = { generatedAt };
+
+    if (hasPermission(user.role, 'certificates.read')) {
+      const now = Date.now();
+      const warningEnd = now + 30 * 86_400_000;
+      const byStore = emptyCertStoreCounts();
+      let total = 0;
+      let expiringWithin30Days = 0;
+      let expired = 0;
+      let revoked = 0;
+      for (const cert of this.certificates) {
+        if (cert.revokedAt) {
+          revoked += 1;
+          continue;
+        }
+        total += 1;
+        byStore[cert.store] += 1;
+        const end = new Date(cert.notAfter).getTime();
+        if (!Number.isNaN(end)) {
+          if (end <= now) {
+            expired += 1;
+          } else if (end <= warningEnd) {
+            expiringWithin30Days += 1;
+          }
+        }
+      }
+      payload.certificates = {
+        total,
+        byStore,
+        expiringWithin30Days,
+        expired,
+        revoked,
+      };
+    }
+
+    if (hasPermission(user.role, 'journal.read')) {
+      const now = Date.now();
+      const dayAgo = now - 86_400_000;
+      const weekAgo = now - 7 * 86_400_000;
+      payload.journal = {
+        last24Hours: this.auditEvents.filter((row) => Date.parse(row.occurredAt) >= dayAgo).length,
+        last7Days: this.auditEvents.filter((row) => Date.parse(row.occurredAt) >= weekAgo).length,
+      };
+      payload.recentEvents = [...this.auditEvents]
+        .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))
+        .slice(0, 10);
+    }
+
+    if (hasPermission(user.role, 'settings.read')) {
+      payload.settings = { revision: Number(this.revision) };
+      payload.server = {
+        configured: true,
+        linkState: 'reachable',
+        appliedRevision: Number(this.revision),
+      };
+    }
+
+    if (hasPermission(user.role, 'users.manage')) {
+      const byRole = emptyRoleCounts();
+      let active = 0;
+      for (const row of this.users) {
+        byRole[row.role] += 1;
+        if (!row.disabled) {
+          active += 1;
+        }
+      }
+      payload.users = {
+        total: this.users.length,
+        active,
+        byRole,
+      };
+    }
+
+    return payload;
   }
 
   listUsers(authorization: string | null, limitRaw: string | null, cursor: string | null) {

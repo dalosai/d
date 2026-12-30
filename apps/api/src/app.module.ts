@@ -11,6 +11,7 @@ import { DatabaseModule } from './database/database.module';
 import { ManagementModule } from './management/management.module';
 import { ServerManagementModule } from './server-management/server-management.module';
 import { SettingsModule } from './settings/settings.module';
+import { StatsModule } from './stats/stats.module';
 import { UsersModule } from './users/users.module';
 
 @Module({
@@ -31,6 +32,7 @@ import { UsersModule } from './users/users.module';
     CertificatesModule,
     AuditModule,
     UsersModule,
+    StatsModule,
   ],
 })
 export class AppModule {}

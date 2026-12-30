@@ -68,6 +68,15 @@ export type {
 } from './management';
 
 export {
+  DASHBOARD_SERVER_LINK_STATES,
+  dashboardRecentEventSchema,
+  dashboardStatsSchema,
+  emptyCertStoreCounts,
+  emptyRoleCounts,
+} from './stats';
+export type { DashboardRecentEvent, DashboardServerLinkState, DashboardStats } from './stats';
+
+export {
   getSetting,
   maskSecret,
   SERVER_SETTINGS,

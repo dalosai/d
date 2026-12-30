@@ -5,6 +5,7 @@
   },
   "nav": {
     "label": "Разделы",
+    "dashboard": "Дашборд",
     "certificates": "Сертификаты",
     "settings": "Настройки",
     "journal": "Журнал",
@@ -42,6 +43,37 @@
     "oidcOff": "Провайдер не настроен",
     "oidcFailed": "Не удалось войти через КриптоАРМ ID",
     "oidcCompleting": "Завершаем вход через КриптоАРМ ID…"
+  },
+  "dashboard": {
+    "title": "Дашборд",
+    "lead": "Текущее состояние сертификатов, журнала и подключения к КриптоАРМ Server.",
+    "refresh": "Обновить",
+    "loadFailed": "Не удалось загрузить статистику",
+    "empty": "Нет данных для отображения",
+    "noEvents": "Событий журнала пока нет",
+    "recentEvents": "Последние события",
+    "viewJournal": "Открыть журнал",
+    "server": {
+      "unconfigured": "Не подключён",
+      "reachable": "Доступен",
+      "unreachable": "Недоступен"
+    },
+    "metrics": {
+      "certificatesTotal": "Сертификаты",
+      "certificatesByStore": "ROOT {{root}} · CA {{ca}} · MY {{my}}",
+      "expiring30": "Истекают за 30 дней",
+      "expired": "Просрочены",
+      "revoked": "Отозваны",
+      "journal24h": "Журнал за 24 ч",
+      "journal7d": "Журнал за 7 сут",
+      "settingsRevision": "Ревизия настроек",
+      "serverStatus": "КриптоАРМ Server",
+      "serverRevision": "Применённая ревизия: {{revision}}",
+      "usersActive": "Активные пользователи",
+      "usersTotal": "Всего: {{total}}",
+      "usersAdmins": "Администраторы",
+      "usersOperators": "Операторы: {{count}}"
+    }
   },
   "certificates": {
     "title": "Сертификаты",
