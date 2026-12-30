@@ -63,8 +63,11 @@ test('login and the menu stay usable at 390px', async ({ page }) => {
     expect(box!.x + box!.width).toBeLessThanOrEqual(391);
     expect(box!.y + box!.height).toBeLessThanOrEqual(844);
   }
-  await expect(page.getByRole('searchbox', { name: 'Поиск' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Дашборд' })).toBeVisible();
   await expectNoHorizontalOverflow(page, 390);
+
+  await nav.getByRole('link', { name: 'Сертификаты' }).click();
+  await expect(page.getByRole('searchbox', { name: 'Поиск' })).toBeVisible();
 
   await nav.getByRole('link', { name: 'Журнал' }).click();
   await expect(page.getByRole('heading', { name: 'Журнал' })).toBeVisible();
