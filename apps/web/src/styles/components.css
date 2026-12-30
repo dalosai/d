@@ -1102,32 +1102,6 @@ button.primary.login-submit {
   font-weight: 600;
 }
 
-.modal-panel--journal-details {
-  width: min(56.25rem, calc(100vw - 2rem));
-  max-height: min(92vh, 52rem);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.modal-panel--journal-details .modal-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-}
-
-@media (max-width: 480px) {
-  .modal-overlay:has(.modal-panel--journal-details) {
-    padding: 0.5rem;
-  }
-
-  .modal-panel--journal-details {
-    width: calc(100vw - 1rem);
-    max-height: calc(100vh - 1rem);
-  }
-}
-
 .journal-detail-overview,
 .journal-detail-kv {
   display: grid;
@@ -1353,6 +1327,32 @@ button.primary.login-submit {
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
+}
+
+.modal-panel.modal-panel--journal-details {
+  width: min(56.25rem, calc(100vw - 2rem));
+  max-height: min(92vh, 52rem);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modal-panel.modal-panel--journal-details .modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 480px) {
+  .modal-overlay:has(.modal-panel--journal-details) {
+    padding: 0.5rem;
+  }
+
+  .modal-panel.modal-panel--journal-details {
+    width: calc(100vw - 1rem);
+    max-height: calc(100vh - 1rem);
+  }
 }
 
 .modal-header {

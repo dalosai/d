@@ -1,6 +1,6 @@
 /* Lightweight PWA shell cache. API routes always use the network. */
 
-const CACHE_NAME = 'cryptoarm-shell-v1';
+const CACHE_NAME = 'cryptoarm-shell-v2';
 
 /** @type {readonly string[]} */
 const SHELL_ASSETS = ['./', './index.html'];
